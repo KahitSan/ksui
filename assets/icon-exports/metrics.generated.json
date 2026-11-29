@@ -1,7 +1,7 @@
 {
   "edge": 144,
   "pipelineHash": "2b3e6a39d1d744eeffdf244395e4a0ccf01fd54c4f639f071f5e7adc79cd4d37",
-  "expectedCount": 132,
+  "expectedCount": 133,
   "complete": true,
   "icons": [
     {
@@ -22433,6 +22433,165 @@
             "precision": 0,
             "pathBytes": 412,
             "worstMeanAlphaError": 0.02493872549019608
+          }
+        ]
+      }
+    },
+    {
+      "name": "overview",
+      "group": "overview-v1",
+      "sourceSha256": "8acb64f5065a790aad076628359a46fc8b326d618e8d518cb2462d52f2c6755c",
+      "assignmentHash": "4170922ad334098b14ab2bfb7f81bffc653bd63e7fd695aef4cb058863aa61f3",
+      "originalCell": {
+        "left": 0,
+        "top": 0,
+        "right": 1254,
+        "bottom": 1254
+      },
+      "crop": {
+        "x0": 211,
+        "y0": 241,
+        "x1": 1052,
+        "y1": 1041
+      },
+      "width": 144,
+      "height": 144,
+      "bytes": 5270,
+      "paletteExact": true,
+      "decodedBytes": 82944,
+      "delivery": {
+        "format": "vector",
+        "threshold": 128,
+        "precision": 0,
+        "pathBytes": 483,
+        "worstMeanAlphaError": 0.03668300653594771,
+        "comparison": [
+          {
+            "size": 8,
+            "dpr": 1,
+            "rotation": 0,
+            "meanAlphaError": 0.029534313725490195
+          },
+          {
+            "size": 8,
+            "dpr": 2,
+            "rotation": 0,
+            "meanAlphaError": 0.023575367647058823
+          },
+          {
+            "size": 8,
+            "dpr": 3,
+            "rotation": 0,
+            "meanAlphaError": 0.023216230936819175
+          },
+          {
+            "size": 12,
+            "dpr": 1,
+            "rotation": 0,
+            "meanAlphaError": 0.03668300653594771
+          },
+          {
+            "size": 12,
+            "dpr": 2,
+            "rotation": 0,
+            "meanAlphaError": 0.023216230936819175
+          },
+          {
+            "size": 12,
+            "dpr": 3,
+            "rotation": 0,
+            "meanAlphaError": 0.02074860808520939
+          },
+          {
+            "size": 16,
+            "dpr": 1,
+            "rotation": 0,
+            "meanAlphaError": 0.023575367647058823
+          },
+          {
+            "size": 16,
+            "dpr": 2,
+            "rotation": 0,
+            "meanAlphaError": 0.02275582107843137
+          },
+          {
+            "size": 16,
+            "dpr": 3,
+            "rotation": 0,
+            "meanAlphaError": 0.02202648420479303
+          },
+          {
+            "size": 24,
+            "dpr": 1,
+            "rotation": 0,
+            "meanAlphaError": 0.023216230936819175
+          },
+          {
+            "size": 24,
+            "dpr": 2,
+            "rotation": 0,
+            "meanAlphaError": 0.02202648420479303
+          },
+          {
+            "size": 24,
+            "dpr": 3,
+            "rotation": 0,
+            "meanAlphaError": 0.021540637860082302
+          },
+          {
+            "size": 48,
+            "dpr": 1,
+            "rotation": 0,
+            "meanAlphaError": 0.02202648420479303
+          },
+          {
+            "size": 48,
+            "dpr": 2,
+            "rotation": 0,
+            "meanAlphaError": 0.020784824346405228
+          },
+          {
+            "size": 48,
+            "dpr": 3,
+            "rotation": 0,
+            "meanAlphaError": 0.020468901295085936
+          },
+          {
+            "size": 54,
+            "dpr": 1,
+            "rotation": 0,
+            "meanAlphaError": 0.021271416659942442
+          },
+          {
+            "size": 54,
+            "dpr": 2,
+            "rotation": 0,
+            "meanAlphaError": 0.020515949864170636
+          },
+          {
+            "size": 54,
+            "dpr": 3,
+            "rotation": 0,
+            "meanAlphaError": 0.03069534474359779
+          }
+        ],
+        "candidates": [
+          {
+            "threshold": 128,
+            "pathBytes": 1488,
+            "worstMeanAlphaError": 0.036546840958605664
+          }
+        ],
+        "precisionCandidates": [
+          {
+            "precision": 1,
+            "pathBytes": 1125,
+            "worstMeanAlphaError": 0.0360838779956427
+          },
+          {
+            "precision": 0,
+            "pathBytes": 483,
+            "worstMeanAlphaError": 0.03668300653594771
           }
         ]
       }

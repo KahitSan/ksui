@@ -131,7 +131,8 @@
     "bir-form-2307",
     "bir-form-0619-e",
     "bir-form-1601-eq",
-    "bir-croc"
+    "bir-croc",
+    "overview"
   ],
   "runtime": [
     {
@@ -872,6 +873,11 @@
     {
       "name": "bir-croc",
       "source": "bir-croc",
+      "rotation": 0
+    },
+    {
+      "name": "overview",
+      "source": "overview",
       "rotation": 0
     }
   ],
