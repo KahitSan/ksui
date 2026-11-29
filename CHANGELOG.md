@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.52.0
+
+### Minor Changes
+
+- 5043bb5: Add the original `Overview` icon, an eye with a four-cell cluster pupil, as the identity for a page that gathers everything in one place.
+
 ## 0.51.0
 
 ### Minor Changes
