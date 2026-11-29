@@ -1,0 +1,13 @@
+{
+  "tool": "built-in GPT Image",
+  "size": [
+    1254,
+    1254
+  ],
+  "hasAlpha": true,
+  "sha256": "8acb64f5065a790aad076628359a46fc8b326d618e8d518cb2462d52f2c6755c",
+  "subjects": [
+    "overview"
+  ],
+  "status": "adopted: overview page identity (variant 3 of 3)"
+}

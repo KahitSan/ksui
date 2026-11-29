@@ -29,3 +29,5 @@ Directional components share an original source design with an intrinsic rotatio
 BIR document identities are available as `BirForm2307`, `BirForm0619E`, and `BirForm1601Eq`, or their `bir-form-*` deep imports. Use a visible form label or accessible name with each document identity.
 
 `BirCroc` (`bir-croc`) is the section identity for BIR forms: a crocodile head with an open mouth. It is not a document identity, so pair it with a visible section label.
+
+`Overview` (`overview`) is the identity for a page that gathers everything in one place: an almond eye with a four-cell cluster as its pupil. Pair it with a visible label.

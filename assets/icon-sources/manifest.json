@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "expectedCount": 132,
+  "expectedCount": 133,
   "approvedContract": "scripts/icon-artwork-contract.json",
   "approvedStyle": "V4 Refined Solid",
   "groups": [
@@ -262,6 +262,17 @@
       "sha256": "9d87102b7a0dd82351ba171166ae0760ae99db7a32ab159eff1dac22bfca2822",
       "provenance": "Built-in GPT Image, variant 3 of 3; exact prompt and original master retained",
       "status": "ready"
+    },
+    {
+      "id": "overview-v1",
+      "columns": 1,
+      "rows": 1,
+      "names": [
+        "overview"
+      ],
+      "sha256": "8acb64f5065a790aad076628359a46fc8b326d618e8d518cb2462d52f2c6755c",
+      "provenance": "Built-in GPT Image, variant 3 of 3; exact prompt and original master retained",
+      "status": "ready"
     }
   ],
   "expectedNames": [
@@ -396,6 +407,7 @@
     "bir-form-2307",
     "bir-form-0619-e",
     "bir-form-1601-eq",
-    "bir-croc"
+    "bir-croc",
+    "overview"
   ]
 }
