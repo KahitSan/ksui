@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, fireEvent } from "@solidjs/testing-library";
 import List from "../../icons/list";
+import { checkPattern } from "../../test/check-pattern";
 import SegmentedFilter, { type SegmentedFilterOption } from "./SegmentedFilter";
 
 // Back-compat: bare-string options are still accepted alongside the object
@@ -122,5 +123,17 @@ describe("SegmentedFilter", () => {
     ));
     fireEvent.keyDown(container.querySelector('[role="radiogroup"]')!, { key: "End" });
     expect(onChange).toHaveBeenCalledWith("b");
+  });
+
+  it("passes checkPattern for radio-group semantics", async () => {
+    const { container } = render(() => (
+      <SegmentedFilter
+        options={STRING_OPTIONS}
+        value="today"
+        onChange={() => {}}
+        ariaLabel="Range"
+      />
+    ));
+    await checkPattern(container, "radio-group");
   });
 });

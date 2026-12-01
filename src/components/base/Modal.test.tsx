@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@solidjs/testing-library";
+import { checkPattern } from "../../test/check-pattern";
 import Modal from "./Modal";
 
 // Modal is the most critical shared widget — it wraps a native <dialog> with
@@ -133,5 +134,14 @@ describe("Modal", () => {
       window.dispatchEvent(e);
       expect(onClose).not.toHaveBeenCalled();
     });
+  });
+
+  it("passes checkPattern for a labeled modal dialog", async () => {
+    const { container } = render(() => (
+      <Modal onClose={() => {}} ariaLabel="Confirm action">
+        <p>modal content</p>
+      </Modal>
+    ));
+    await checkPattern(container, "dialog");
   });
 });
