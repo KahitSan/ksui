@@ -1,6 +1,6 @@
 import { createRoot, createSignal } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
-import { createListboxNav, createRovingFocus, createTypeahead } from "./index";
+import { createGridFocus, createListboxNav, createRovingFocus, createTypeahead } from "./index";
 
 function keyEvent(key: string, init: KeyboardEventInit = {}) {
   return new KeyboardEvent("keydown", { key, cancelable: true, ...init });
@@ -115,6 +115,41 @@ describe("createRovingFocus", () => {
       expect(active()).toBe(0);
       expect(rf.onKeyDown(keyEvent("End"))).toBe(true);
       expect(active()).toBe(2);
+      dispose();
+    });
+  });
+});
+
+describe("createGridFocus", () => {
+  it("navigates 2D rows/columns with arrows, Home, End, and fires onBoundary", () => {
+    const boundary = vi.fn();
+    createRoot((dispose) => {
+      const [active, setActive] = createSignal(8); // row 1, col 1 in 7-col grid
+      const gf = createGridFocus({
+        count: () => 42,
+        columns: 7,
+        activeIndex: active,
+        onActiveChange: setActive,
+        onBoundary: boundary,
+      });
+
+      expect(gf.tabIndexFor(8)).toBe(0);
+      expect(gf.tabIndexFor(0)).toBe(-1);
+
+      expect(gf.onKeyDown(keyEvent("ArrowRight"))).toBe(true);
+      expect(active()).toBe(9);
+      expect(gf.onKeyDown(keyEvent("ArrowDown"))).toBe(true);
+      expect(active()).toBe(16);
+      expect(gf.onKeyDown(keyEvent("Home"))).toBe(true);
+      expect(active()).toBe(14);
+      expect(gf.onKeyDown(keyEvent("End"))).toBe(true);
+      expect(active()).toBe(20);
+      expect(gf.onKeyDown(keyEvent("ArrowUp"))).toBe(true);
+      expect(active()).toBe(13);
+
+      setActive(0);
+      expect(gf.onKeyDown(keyEvent("ArrowLeft"))).toBe(true);
+      expect(boundary).toHaveBeenCalledWith("prev");
       dispose();
     });
   });
