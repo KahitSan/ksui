@@ -43,7 +43,8 @@
   },
   "files": [
     "src",
-    "tailwind.js"
+    "tailwind.js",
+    "docs/llms.txt"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
