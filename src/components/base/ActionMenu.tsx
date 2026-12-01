@@ -1,5 +1,6 @@
 import { For, Show, createSignal, createUniqueId, onCleanup, onMount, type Component, type JSX } from "solid-js";
 import { Dynamic, Portal } from "solid-js/web";
+import { createTypeahead } from "../../behaviors/typeahead";
 import MoreHorizontal from "../../icons/more-horizontal";
 import { injectCSS } from "../../utils/inject-css";
 import { usePopoverMount } from "../../utils/modal-layer";
@@ -104,6 +105,15 @@ export default function ActionMenu(props: ActionMenuProps): JSX.Element {
     if (container?.contains(target) || menu?.contains(target)) return;
     close();
   };
+  const typeahead = createTypeahead({
+    getLabels: () => enabledItems().map((el) => el.textContent?.trim() ?? ""),
+    getStartIndex: () => {
+      const items = enabledItems();
+      const idx = items.indexOf(document.activeElement as HTMLButtonElement);
+      return idx >= 0 ? (idx + 1) % Math.max(1, items.length) : 0;
+    },
+    onMatch: (idx) => enabledItems()[idx]?.focus(),
+  });
   const onMenuKeyDown = (event: KeyboardEvent) => {
     const items = enabledItems();
     if (event.key === "Tab") {
@@ -113,9 +123,12 @@ export default function ActionMenu(props: ActionMenuProps): JSX.Element {
     if (items.length === 0) return;
     const current = items.indexOf(document.activeElement as HTMLButtonElement);
     const next = nextMenuItemIndex(event.key, current, items.length);
-    if (next === undefined) return;
-    event.preventDefault();
-    items[next]?.focus();
+    if (next !== undefined) {
+      event.preventDefault();
+      items[next]?.focus();
+      return;
+    }
+    typeahead.onKeyDown(event);
   };
   onMount(() => {
     document.addEventListener("keydown", onDocumentKeyDown);
@@ -129,8 +142,9 @@ export default function ActionMenu(props: ActionMenuProps): JSX.Element {
     window.removeEventListener("resize", updatePosition);
     window.removeEventListener("scroll", updatePosition, true);
   });
+  const stateAttr = (): "open" | "closed" => (open() ? "open" : "closed");
   return (
-    <div ref={container} class={`ksui-action-menu ${props.class ?? ""}`}>
+    <div ref={container} data-state={stateAttr()} class={`ksui-action-menu ${props.class ?? ""}`}>
       <button
         ref={trigger}
         type="button"
@@ -138,6 +152,7 @@ export default function ActionMenu(props: ActionMenuProps): JSX.Element {
         aria-haspopup="menu"
         aria-expanded={open()}
         aria-controls={open() ? menuId : undefined}
+        data-state={stateAttr()}
         data-testid={props.testId}
         class={`ksui-action-menu__trigger ${props.triggerClass ?? ""}`}
         onClick={() => open() ? close() : openMenu()}
@@ -161,6 +176,7 @@ export default function ActionMenu(props: ActionMenuProps): JSX.Element {
             id={menuId}
             role="menu"
             aria-label={props.label}
+            data-state={stateAttr()}
             class={`ksui-action-menu__panel ${props.menuClass ?? ""}`}
             style={{ top: `${position().top}px`, left: `${position().left}px` }}
             onKeyDown={onMenuKeyDown}

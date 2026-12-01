@@ -43,9 +43,9 @@ import {
   type ParsedDate,
 } from "../../utils/parse-date";
 import { injectCSS } from "../../utils/inject-css";
+import { createGridFocus } from "../../behaviors/grid-focus";
 import { useTopLayer } from "../../utils/top-layer";
 import { usePopoverMount } from "../../utils/modal-layer";
-
 // ---------------------------------------------------------------------------
 // Injected CSS
 // ---------------------------------------------------------------------------
@@ -719,13 +719,37 @@ export default function DatePicker(props: DatePickerProps) {
   const popoverWidth = () =>
     isRangeActive() ? "min(22.5rem,calc(100vw-2rem))" : "min(20rem,calc(100vw-2rem))";
 
+  const [focusedDayIndex, setFocusedDayIndex] = createSignal(0);
+  const dayButtonRefs: (HTMLButtonElement | undefined)[] = [];
+  const gridFocus = createGridFocus({
+    count: () => calendarDays().length,
+    columns: 7,
+    activeIndex: focusedDayIndex,
+    onActiveChange: (idx) => {
+      setFocusedDayIndex(idx);
+      dayButtonRefs[idx]?.focus();
+    },
+    onBoundary: (dir) => {
+      if (dir === "prev") prevMonth();
+      else nextMonth();
+      queueMicrotask(() => {
+        const nextIdx = dir === "prev" ? Math.max(0, calendarDays().length - 1) : 0;
+        setFocusedDayIndex(nextIdx);
+        dayButtonRefs[nextIdx]?.focus();
+      });
+    },
+  });
+
+  const stateAttr = (): "open" | "closed" => (open() ? "open" : "closed");
+
   return (
-    <div class="ksui-datepicker" ref={popoverRef}>
+    <div class="ksui-datepicker" ref={popoverRef} data-state={stateAttr()}>
       {/* Trigger button */}
       <button
         ref={triggerRef}
         onClick={openPicker}
         type="button"
+        data-state={stateAttr()}
         aria-label={props.ariaLabel}
         aria-haspopup="dialog"
         aria-expanded={open()}
@@ -756,6 +780,7 @@ export default function DatePicker(props: DatePickerProps) {
               onCleanup(useTopLayer(el));
             }}
             data-testid="datepicker-popover"
+            data-state={stateAttr()}
             class="ksui-datepicker-popover"
             style={{
               top: `${popoverPos().top}px`,
@@ -887,9 +912,16 @@ export default function DatePicker(props: DatePickerProps) {
               </div>
 
               {/* Day cells */}
-              <div class="ksui-datepicker-grid">
+              <div
+                class="ksui-datepicker-grid"
+                role="grid"
+                aria-label={monthLabel()}
+                onKeyDown={(e) => {
+                  gridFocus.onKeyDown(e);
+                }}
+              >
                 <For each={calendarDays()}>
-                  {(cell) => {
+                  {(cell, idx) => {
                     // Single-style "selected" covers both the no-range path
                     // (highlight `value`) and the range-but-toggle-off path
                     // (highlight `value.start`, since end isn't in play yet).
@@ -915,7 +947,11 @@ export default function DatePicker(props: DatePickerProps) {
                     };
                     return (
                       <button
+                        ref={(el) => (dayButtonRefs[idx()] = el)}
                         type="button"
+                        tabIndex={gridFocus.tabIndexFor(idx())}
+                        data-highlighted={focusedDayIndex() === idx() ? "" : undefined}
+                        onFocus={() => setFocusedDayIndex(idx())}
                         // Keep focus on whichever text input was active so the
                         // user can keep typing after clicking a date. Without
                         // this, the click moves focus to the day button and the

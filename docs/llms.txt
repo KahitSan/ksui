@@ -1,0 +1,52 @@
+# @kahitsan/ksui — Interactive Component & Behavior Guide
+
+> Standalone SolidJS (Solid 1.9) UI library with zero runtime dependencies beyond `solid-js`.
+
+Read this before creating or modifying any interactive component in `ksui`.
+
+## Core Rules
+
+1. **Zero runtime dependencies:** Do not add npm runtime dependencies. Keep `package.json` peer-dependent on `solid-js` only.
+2. **Domain-free & public:** Never reference app names, workspaces, endpoints, or business copy inside `src/`. Pass data, labels, and handlers via props.
+3. **Theme tokens only:** Never hardcode bare Tailwind palette classes or raw hex/`rgb()` colors. Use `var(--ksui-<comp>-*, var(--ks-<token>, <dark fallback>))` and `color-mix(in srgb, var(--ks-*, <base>) N%, transparent)`.
+4. **No nested interactive controls:** Never place a `<button>` or `<a href>` inside another `<button>`. Use a flex container with sibling buttons instead (e.g., trigger button + clear button).
+5. **Preserve existing props and `data-testid`s:** Existing consumers and e2e suites rely on them.
+
+## Shared Behavior Primitives (`src/behaviors/`)
+
+Do not hand-roll popup positioning, document `mousedown`/`Escape` listeners, or keyboard loops. Compose these internal Solid 1.9 primitives instead:
+
+| Primitive | File | Use For |
+| --- | --- | --- |
+| `createPopupLayer` | `src/behaviors/popup-layer.ts` | Popovers, pickers, selects, menus. Handles bottom-anchored upward flip near viewport bottom, `useTopLayer` + `usePopoverMount` (native `<dialog>` compatibility), click-outside, capture-phase `Escape` with focus restore, scroll/resize reflow, and `data-state`. |
+| `createListboxNav` | `src/behaviors/listbox-nav.ts` | Comboboxes, searchable selects, dropdowns. Handles `ArrowDown`/`ArrowUp`/`Home`/`End`/`Enter`, disabled-item skipping, `createMemo` clamping, `aria-activedescendant`, and `data-highlighted`. |
+| `createTypeahead` | `src/behaviors/typeahead.ts` | Non-input menus and listboxes (`Dropdown`, `ActionMenu`, non-search `BadgeSelect`). IME-safe debounced prefix matching. |
+| `createRovingFocus` | `src/behaviors/roving-focus.ts` | Radio groups, segmented filters, toolbars. Enforces one `tabIndex={0}` stop per composite with `Arrow`/`Home`/`End`. |
+| `createGridFocus` | `src/behaviors/grid-focus.ts` | 2D calendar grids and matrix pickers (`DatePicker`). Handles `ArrowLeft`/`ArrowRight`/`ArrowUp`/`ArrowDown`/`Home`/`End` and `onBoundary` month/page stepping. |
+
+## Required DOM & ARIA Conventions
+
+- **State attributes:** Set `data-state="open" | "closed"` on popup triggers and panels. Set `data-highlighted=""` (or `undefined`) on the active option/cell.
+- **Unique IDs:** Generate `listboxId` and `optionId` prefixes with `createUniqueId()` so multiple instances on one page never collide.
+- **Comboboxes (`ComboBox`, `SearchableSelect`, searchable `BadgeSelect`):**
+  - Input: `role="combobox"`, `aria-expanded`, `aria-controls={listboxId}`, `aria-activedescendant={nav.activeDescendantId()}`, `aria-autocomplete="list"`, accessible `aria-label`.
+  - List: `id={listboxId}`, `role="listbox"`, `aria-label`.
+  - Options: `id={nav.optionId(i())}`, `role="option"`, `aria-selected`, `data-highlighted`, `tabIndex={-1}` on inner buttons.
+- **Dialogs (`Modal`):** Real `<dialog>` or `role="dialog"` with `aria-modal="true"` and an accessible name (`aria-label` or `aria-labelledby`).
+- **Radio groups (`RadioCardGroup`, `SegmentedFilter`):** `role="radiogroup"` with `aria-label`, `role="radio"` items with `aria-checked`, and exactly one `tabIndex={0}` stop.
+
+## Required Verification Checklist
+
+Every new or modified interactive component must pass:
+
+1. **WAI-ARIA pattern check in Vitest:** Import `checkPattern` from `src/test/check-pattern.ts` and assert `await checkPattern(el, "<pattern>")` (`"combobox" | "listbox" | "menu" | "dialog" | "radio-group" | "tabs"`).
+   - Note: portaled popups render into `document.body`; query them with `screen.getByTestId` / `screen.getByRole` from `@solidjs/testing-library`.
+2. **Real-browser e2e spec in `e2e/`** for any widget using portals, popovers, dialogs, or keyboard grids (verifies real `showPopover()`, `<dialog>` inertness, focus restoration, and viewport flip).
+3. **All repo gates green:**
+   ```bash
+   npm run typecheck
+   npm test
+   npm run check:tokens
+   npm run check:coverage
+   npm run test:e2e
+   ```

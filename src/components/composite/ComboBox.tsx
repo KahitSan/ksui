@@ -20,9 +20,8 @@
 //     and `lockedIds` anchors specific chips.
 
 import { Portal } from "solid-js/web";
-import { createEffect, createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
-import { useTopLayer } from "../../utils/top-layer";
-import { usePopoverMount } from "../../utils/modal-layer";
+import { createEffect, createMemo, createUniqueId, For, onMount, Show, type JSX } from "solid-js";
+import { createListboxNav } from "../../behaviors/listbox-nav";
 import { highlightMatch } from "../../utils/highlight";
 import UserPlus from "../../icons/user-plus";
 import Search from "../../icons/search";
@@ -101,6 +100,8 @@ export interface ComboBoxMultiProps<T> extends ComboBoxCommonProps<T> {
 
 export type ComboBoxProps<T> = ComboBoxSingleProps<T> | ComboBoxMultiProps<T>;
 
+type DisplayOption<T> = { create: true; name: string } | { create: false; item: T };
+
 export default function ComboBox<T>(props: ComboBoxProps<T>): JSX.Element {
   // Mode is read once at setup — call sites pick single/multi statically (same
   // convention as the Modal variant). Narrowing makes each branch see
@@ -113,15 +114,18 @@ export default function ComboBox<T>(props: ComboBoxProps<T>): JSX.Element {
 // Single-select — button trigger + popup with its own search input.
 // ---------------------------------------------------------------------------
 function SingleComboBox<T>(props: ComboBoxSingleProps<T>): JSX.Element {
-  const popoverMount = usePopoverMount();
+  const uid = createUniqueId();
+  const listboxId = `${uid}-listbox`;
+  let anchorRef: HTMLDivElement | undefined;
   let triggerRef: HTMLButtonElement | undefined;
   let popupRef: HTMLDivElement | undefined;
   let inputRef: HTMLInputElement | undefined;
 
   const eng = createPickerPopup<T>({
     search: (q) => props.search(q),
-    getAnchor: () => triggerRef,
+    getAnchor: () => triggerRef ?? anchorRef,
     getPopup: () => popupRef,
+    onResults: () => nav.reset(),
   });
 
   const tid = (suffix: string) => `${props.testIdPrefix ?? "combo-box"}-${suffix}`;
@@ -144,6 +148,7 @@ function SingleComboBox<T>(props: ComboBoxSingleProps<T>): JSX.Element {
   const select = (item: T) => {
     props.onChange(item);
     eng.close();
+    queueMicrotask(() => triggerRef?.focus());
   };
 
   const createAndSelect = async () => {
@@ -155,12 +160,29 @@ function SingleComboBox<T>(props: ComboBoxSingleProps<T>): JSX.Element {
       const created = await props.onCreate(name);
       props.onChange(created);
       eng.close();
+      queueMicrotask(() => triggerRef?.focus());
     } catch (e) {
       eng.setError(e instanceof Error ? e.message : `Failed to create ${props.noun}`);
     } finally {
       eng.setCreating(false);
     }
   };
+
+  const displayOptions = createMemo<DisplayOption<T>[]>(() => {
+    const list: DisplayOption<T>[] = eng.results().map((item) => ({ create: false, item }));
+    if (showCreateOption()) list.push({ create: true, name: eng.trimmedQuery() });
+    return list;
+  });
+
+  const nav = createListboxNav<DisplayOption<T>>({
+    items: displayOptions,
+    idPrefix: uid,
+    isDisabled: (opt) => opt.create && eng.creating(),
+    onSelect: (opt) => {
+      if (opt.create) void createAndSelect();
+      else select(opt.item);
+    },
+  });
 
   const clear = (e: MouseEvent) => {
     e.stopPropagation();
@@ -178,42 +200,57 @@ function SingleComboBox<T>(props: ComboBoxSingleProps<T>): JSX.Element {
 
   return (
     <>
-      <button
-        ref={triggerRef}
-        type="button"
-        data-testid={tid("trigger")}
-        disabled={props.disabled}
-        onClick={() => !props.disabled && eng.setOpen((o) => !o)}
-        class="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg bg-[color-mix(in_srgb,var(--ks-surface-raised,#1a1a1a)_30%,transparent)] border border-[color-mix(in_srgb,var(--ks-border-strong,#3f3f46)_50%,transparent)] hover:border-[color-mix(in_srgb,var(--ks-primary,#c9a961)_40%,transparent)] hover:bg-[color-mix(in_srgb,var(--ks-primary,#c9a961)_5%,transparent)] transition-colors text-sm text-left cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
-        aria-haspopup="listbox"
-        aria-expanded={eng.open()}
+      <div
+        ref={anchorRef}
+        data-state={eng.stateAttr()}
+        class={`w-full flex items-center rounded-lg bg-[color-mix(in_srgb,var(--ks-surface-raised,#1a1a1a)_30%,transparent)] border border-[color-mix(in_srgb,var(--ks-border-strong,#3f3f46)_50%,transparent)] hover:border-[color-mix(in_srgb,var(--ks-primary,#c9a961)_40%,transparent)] hover:bg-[color-mix(in_srgb,var(--ks-primary,#c9a961)_5%,transparent)] transition-colors ${
+          props.disabled ? "opacity-60 cursor-not-allowed" : ""
+        }`}
       >
-        <Icon size={16} class="shrink-0 text-[var(--ks-fg-muted,#a1a1aa)]" />
-        <Show when={triggerLabel()} fallback={<span class="text-[var(--ks-fg-subtle,#71717a)] italic">{placeholder()}</span>}>
-          <span class="flex-1 min-w-0">
-            <span class="block truncate text-[var(--ks-fg,#ffffff)] font-medium">{triggerLabel()}</span>
-          </span>
+        <button
+          ref={triggerRef}
+          type="button"
+          data-testid={tid("trigger")}
+          data-state={eng.stateAttr()}
+          disabled={props.disabled}
+          onClick={() => !props.disabled && eng.setOpen((o) => !o)}
+          class="flex-1 min-w-0 flex items-center gap-2 px-3 py-2.5 text-sm text-left cursor-pointer disabled:cursor-not-allowed bg-transparent border-0"
+          aria-haspopup="listbox"
+          aria-expanded={eng.open()}
+        >
+          <Icon size={16} class="shrink-0 text-[var(--ks-fg-muted,#a1a1aa)]" />
+          <Show
+            when={triggerLabel()}
+            fallback={<span class="text-[var(--ks-fg-subtle,#71717a)] italic">{placeholder()}</span>}
+          >
+            <span class="flex-1 min-w-0">
+              <span class="block truncate text-[var(--ks-fg,#ffffff)] font-medium">{triggerLabel()}</span>
+            </span>
+          </Show>
+        </button>
+        <Show when={triggerLabel() && !props.disabled}>
           <button
             type="button"
             data-testid={tid("clear")}
             onClick={clear}
-            class="shrink-0 p-1 rounded text-[var(--ks-fg-subtle,#71717a)] hover:text-[var(--ks-danger-fg,#f87171)] hover:bg-[color-mix(in_srgb,var(--ks-danger,#ef4444)_10%,transparent)] transition-colors cursor-pointer"
+            class="shrink-0 mr-2 p-1 rounded text-[var(--ks-fg-subtle,#71717a)] hover:text-[var(--ks-danger-fg,#f87171)] hover:bg-[color-mix(in_srgb,var(--ks-danger,#ef4444)_10%,transparent)] transition-colors cursor-pointer"
             title="Clear"
             aria-label={`Clear ${props.noun}`}
           >
             <X size={14} />
           </button>
         </Show>
-      </button>
+      </div>
 
       <Show when={eng.open()}>
-        <Portal mount={popoverMount()}>
+        <Portal mount={eng.mount()}>
           <div
             ref={(el) => {
               popupRef = el;
-              onCleanup(useTopLayer(el));
+              eng.bindPopup(el);
             }}
             data-testid={tid("popup")}
+            data-state={eng.stateAttr()}
             class="z-[10000] rounded-md border border-[var(--ks-border-strong,#3f3f46)] bg-[color-mix(in_srgb,var(--ks-overlay-surface,#18181b)_95%,transparent)] backdrop-blur shadow-xl overflow-hidden flex flex-col"
             style={eng.popupStyle()}
           >
@@ -225,11 +262,15 @@ function SingleComboBox<T>(props: ComboBoxSingleProps<T>): JSX.Element {
                 data-testid={tid("input")}
                 role="combobox"
                 aria-expanded={eng.open()}
-                aria-controls={`${tid("listbox")}`}
+                aria-controls={listboxId}
+                aria-activedescendant={nav.activeDescendantId()}
                 aria-autocomplete="list"
                 aria-label={`Search ${props.noun}s`}
                 value={eng.query()}
                 onInput={(e) => eng.setQuery(e.currentTarget.value)}
+                onKeyDown={(e) => {
+                  nav.onKeyDown(e);
+                }}
                 placeholder={props.onCreate ? `Search or add a new ${props.noun}…` : `Search ${props.noun}s…`}
                 class="w-full px-1 py-1 text-sm bg-transparent text-[var(--ks-fg,#ffffff)] placeholder:text-[var(--ks-input-placeholder,#71717a)] focus:outline-none"
               />
@@ -248,74 +289,102 @@ function SingleComboBox<T>(props: ComboBoxSingleProps<T>): JSX.Element {
                   {eng.trimmedQuery() ? "No matches" : "Start typing or pick from your list…"}
                 </div>
               </Show>
-              <Show when={eng.results().length > 0}>
-                <ul
-                  id={tid("listbox")}
-                  data-testid={tid("listbox")}
-                  role="listbox"
-                  aria-label={`${props.noun} search results`}
-                  class="m-0 p-0 list-none"
-                >
-                  <For each={eng.results()}>
-                    {(item) => {
-                      const secondary = props.secondaryOf?.(item) ?? null;
-                      const isSel = () =>
-                        props.selected != null && props.idOf(props.selected) === props.idOf(item);
-                      return (
-                        <li role="option" aria-selected={isSel()}>
-                          <button
-                            type="button"
-                            data-testid={`${tid("result")}-${props.idOf(item)}`}
-                            onClick={() => select(item)}
-                            class="w-full text-left px-3 py-2 hover:bg-[color-mix(in_srgb,var(--ks-primary,#c9a961)_10%,transparent)] transition-colors flex items-start gap-2 cursor-pointer"
-                          >
-                            <Icon size={14} class="text-[var(--ks-fg-subtle,#71717a)] shrink-0 mt-0.5" />
-                            <span class="flex-1 min-w-0">
-                              <span class="block text-sm text-[var(--ks-fg,#ffffff)] truncate">
-                                {highlightMatch(props.labelOf(item), eng.debouncedQuery().trim())}
-                              </span>
-                              <Show when={secondary}>
-                                <span class="block text-[11px] text-[var(--ks-fg-subtle,#71717a)] truncate">
-                                  {highlightMatch(secondary!, eng.debouncedQuery().trim())}
-                                </span>
-                              </Show>
-                            </span>
-                            <Show when={isSel()}>
-                              <span class="text-[var(--ks-accent,#fbbf24)] text-xs shrink-0 mt-0.5">✓</span>
-                            </Show>
-                          </button>
-                        </li>
-                      );
-                    }}
-                  </For>
-                </ul>
-              </Show>
-              <Show when={showCreateOption()}>
-                <div class="border-t border-[var(--ks-border-subtle,rgba(39,39,42,0.25))]">
-                  <button
-                    type="button"
-                    data-testid={tid("create")}
-                    onClick={createAndSelect}
-                    disabled={eng.creating()}
-                    class="w-full text-left px-3 py-2.5 hover:bg-[color-mix(in_srgb,var(--ks-success,#10b981)_10%,transparent)] transition-colors flex items-center gap-2 cursor-pointer disabled:cursor-wait disabled:opacity-60"
-                  >
-                    <Show
-                      when={!eng.creating()}
-                      fallback={<Loader2 size={14} class="animate-spin text-[var(--ks-success-fg,#34d399)] shrink-0" />}
-                    >
-                      <UserPlus size={14} class="text-[var(--ks-success-fg,#34d399)] shrink-0" />
-                    </Show>
-                    <span class="text-sm text-[var(--ks-success-fg,#34d399)]">
-                      <Show
-                        when={props.createLabel}
-                        fallback={<>New {props.noun} "<span class="font-medium">{eng.trimmedQuery()}</span>"</>}
+              <ul
+                id={listboxId}
+                data-testid={tid("listbox")}
+                role="listbox"
+                aria-label={`${props.noun} search results`}
+                class="m-0 p-0 list-none"
+              >
+                <For each={eng.results()}>
+                  {(item, i) => {
+                    const secondary = props.secondaryOf?.(item) ?? null;
+                    const isSel = () =>
+                      props.selected != null && props.idOf(props.selected) === props.idOf(item);
+                    const isHighlighted = () => nav.isHighlighted(i());
+                    return (
+                      <li
+                        id={nav.optionId(i())}
+                        role="option"
+                        aria-selected={isSel()}
+                        data-highlighted={isHighlighted() ? "" : undefined}
                       >
-                        {(label) => label()(eng.trimmedQuery())}
-                      </Show>
-                    </span>
-                  </button>
-                </div>
-              </Show>
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          data-testid={`${tid("result")}-${props.idOf(item)}`}
+                          onMouseEnter={() => nav.setActiveIndex(i())}
+                          onClick={() => select(item)}
+                          class={`w-full text-left px-3 py-2 transition-colors flex items-start gap-2 cursor-pointer ${
+                            isHighlighted()
+                              ? "bg-[color-mix(in_srgb,var(--ks-primary,#c9a961)_15%,transparent)]"
+                              : "hover:bg-[color-mix(in_srgb,var(--ks-primary,#c9a961)_10%,transparent)]"
+                          }`}
+                        >
+                          <Icon size={14} class="text-[var(--ks-fg-subtle,#71717a)] shrink-0 mt-0.5" />
+                          <span class="flex-1 min-w-0">
+                            <span class="block text-sm text-[var(--ks-fg,#ffffff)] truncate">
+                              {highlightMatch(props.labelOf(item), eng.debouncedQuery().trim())}
+                            </span>
+                            <Show when={secondary}>
+                              <span class="block text-[11px] text-[var(--ks-fg-subtle,#71717a)] truncate">
+                                {highlightMatch(secondary!, eng.debouncedQuery().trim())}
+                              </span>
+                            </Show>
+                          </span>
+                          <Show when={isSel()}>
+                            <span class="text-[var(--ks-accent,#fbbf24)] text-xs shrink-0 mt-0.5">✓</span>
+                          </Show>
+                        </button>
+                      </li>
+                    );
+                  }}
+                </For>
+                <Show when={showCreateOption()}>
+                  {(() => {
+                    const createIdx = () => eng.results().length;
+                    const isHighlighted = () => nav.isHighlighted(createIdx());
+                    return (
+                      <li
+                        id={nav.optionId(createIdx())}
+                        role="option"
+                        aria-selected={false}
+                        data-highlighted={isHighlighted() ? "" : undefined}
+                        class="border-t border-[var(--ks-border-subtle,rgba(39,39,42,0.25))]"
+                      >
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          data-testid={tid("create")}
+                          onMouseEnter={() => nav.setActiveIndex(createIdx())}
+                          onClick={createAndSelect}
+                          disabled={eng.creating()}
+                          class={`w-full text-left px-3 py-2.5 transition-colors flex items-center gap-2 cursor-pointer disabled:cursor-wait disabled:opacity-60 ${
+                            isHighlighted()
+                              ? "bg-[color-mix(in_srgb,var(--ks-success,#10b981)_15%,transparent)]"
+                              : "hover:bg-[color-mix(in_srgb,var(--ks-success,#10b981)_10%,transparent)]"
+                          }`}
+                        >
+                          <Show
+                            when={!eng.creating()}
+                            fallback={<Loader2 size={14} class="animate-spin text-[var(--ks-success-fg,#34d399)] shrink-0" />}
+                          >
+                            <UserPlus size={14} class="text-[var(--ks-success-fg,#34d399)] shrink-0" />
+                          </Show>
+                          <span class="text-sm text-[var(--ks-success-fg,#34d399)]">
+                            <Show
+                              when={props.createLabel}
+                              fallback={<>New {props.noun} "<span class="font-medium">{eng.trimmedQuery()}</span>"</>}
+                            >
+                              {(label) => label()(eng.trimmedQuery())}
+                            </Show>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })()}
+                </Show>
+              </ul>
             </div>
           </div>
         </Portal>
@@ -327,22 +396,20 @@ function SingleComboBox<T>(props: ComboBoxSingleProps<T>): JSX.Element {
 // ---------------------------------------------------------------------------
 // Multi-select — inline chips + input row; popup is results only.
 // ---------------------------------------------------------------------------
-type DisplayOption<T> = { create: true; name: string } | { create: false; item: T };
-
 function MultiComboBox<T>(props: ComboBoxMultiProps<T>): JSX.Element {
-  const popoverMount = usePopoverMount();
+  const uid = createUniqueId();
+  const listboxId = `${uid}-listbox`;
   let wrapperRef: HTMLDivElement | undefined;
   let popupRef: HTMLDivElement | undefined;
   let inputRef: HTMLInputElement | undefined;
-
-  const [focusedIdx, setFocusedIdx] = createSignal(0);
 
   const eng = createPickerPopup<T>({
     search: (q) => props.search(q),
     getAnchor: () => wrapperRef,
     getPopup: () => popupRef,
     clearOnDismiss: false,
-    onResults: () => setFocusedIdx(0),
+    restoreFocusOnEscape: false,
+    onResults: () => nav.reset(),
   });
 
   const tid = (suffix: string) => `${props.testIdPrefix ?? "combo-box"}-${suffix}`;
@@ -360,12 +427,12 @@ function MultiComboBox<T>(props: ComboBoxMultiProps<T>): JSX.Element {
   const showCreateOption = () =>
     !!props.onCreate && eng.trimmedQuery().length > 0 && !hasExactMatch() && !eng.loading();
 
-  const displayOptions = (): DisplayOption<T>[] => {
+  const displayOptions = createMemo<DisplayOption<T>[]>(() => {
     const list: DisplayOption<T>[] = [];
     if (showCreateOption()) list.push({ create: true, name: eng.trimmedQuery() });
     for (const r of filteredResults()) list.push({ create: false, item: r });
     return list;
-  };
+  });
 
   const resetInput = () => {
     eng.setQuery("");
@@ -418,25 +485,23 @@ function MultiComboBox<T>(props: ComboBoxMultiProps<T>): JSX.Element {
     addToPool(opt.item);
   };
 
+  const nav = createListboxNav<DisplayOption<T>>({
+    items: displayOptions,
+    idPrefix: uid,
+    isDisabled: (opt) => opt.create && eng.creating(),
+    onSelect: selectOption,
+  });
+
   const onKeyDown = (e: KeyboardEvent) => {
     if (props.disabled) return;
     if (e.key === "Escape") {
       eng.setOpen(false);
       return;
     }
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      if (!eng.open()) eng.setOpen(true);
-      const max = displayOptions().length - 1;
-      setFocusedIdx((i) => (e.key === "ArrowDown" ? (i >= max ? 0 : i + 1) : i <= 0 ? max : i - 1));
-      return;
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !eng.open()) {
+      eng.setOpen(true);
     }
-    if (e.key === "Enter") {
-      e.preventDefault();
-      const opt = displayOptions()[focusedIdx()];
-      if (opt) selectOption(opt);
-      return;
-    }
+    if (nav.onKeyDown(e)) return;
     if (e.key === "Backspace" && eng.query() === "" && props.value.length > 0) {
       removeFromPool(props.value[props.value.length - 1]!);
     }
@@ -460,6 +525,7 @@ function MultiComboBox<T>(props: ComboBoxMultiProps<T>): JSX.Element {
   return (
     <div
       ref={wrapperRef}
+      data-state={eng.stateAttr()}
       class="relative w-full"
       {...(props.autoFocusOnMount ? { "data-autofocus": true } : {})}
     >
@@ -526,7 +592,7 @@ function MultiComboBox<T>(props: ComboBoxMultiProps<T>): JSX.Element {
                       removeFromPool(item);
                     }}
                     aria-label={`Remove ${props.labelOf(item)}`}
-                    class="shrink-0 rounded-full p-0.5 text-[var(--ks-fg-muted,#a1a1aa)] hover:text-[var(--ks-danger-fg,#f87171)] hover:bg-red-500/10 transition-colors cursor-pointer"
+                    class="shrink-0 rounded-full p-0.5 text-[var(--ks-fg-muted,#a1a1aa)] hover:text-[var(--ks-danger-fg,#f87171)] hover:bg-[color-mix(in_srgb,var(--ks-danger,#ef4444)_10%,transparent)] transition-colors cursor-pointer"
                   >
                     <X size={11} />
                   </button>
@@ -541,6 +607,11 @@ function MultiComboBox<T>(props: ComboBoxMultiProps<T>): JSX.Element {
         <input
           ref={inputRef}
           type="text"
+          role="combobox"
+          aria-expanded={eng.open()}
+          aria-controls={eng.open() ? listboxId : undefined}
+          aria-activedescendant={eng.open() ? nav.activeDescendantId() : undefined}
+          aria-autocomplete="list"
           aria-label={`Pick a ${props.noun}`}
           data-testid={tid("input")}
           disabled={props.disabled}
@@ -560,13 +631,15 @@ function MultiComboBox<T>(props: ComboBoxMultiProps<T>): JSX.Element {
       </div>
 
       <Show when={eng.open() && !props.disabled}>
-        <Portal mount={popoverMount()}>
+        <Portal mount={eng.mount()}>
           <div
             ref={(el) => {
               popupRef = el;
-              onCleanup(useTopLayer(el));
+              eng.bindPopup(el);
             }}
+            id={listboxId}
             data-testid={tid("popup")}
+            data-state={eng.stateAttr()}
             role="listbox"
             aria-label={`${props.noun} search results`}
             class="z-[110] rounded-md border border-[var(--ks-border-strong,#3f3f46)] bg-[color-mix(in_srgb,var(--ks-overlay-surface,#18181b)_95%,transparent)] backdrop-blur shadow-xl overflow-hidden flex flex-col"
@@ -595,14 +668,17 @@ function MultiComboBox<T>(props: ComboBoxMultiProps<T>): JSX.Element {
               <Show when={showCreateOption()}>
                 <button
                   type="button"
+                  id={nav.optionId(0)}
+                  tabIndex={-1}
                   role="option"
-                  aria-selected={focusedIdx() === 0}
+                  aria-selected={nav.isHighlighted(0)}
+                  data-highlighted={nav.isHighlighted(0) ? "" : undefined}
                   data-testid={tid("create")}
-                  onMouseEnter={() => setFocusedIdx(0)}
+                  onMouseEnter={() => nav.setActiveIndex(0)}
                   onClick={() => void createAndAdd()}
                   disabled={eng.creating()}
                   class={`w-full flex items-start gap-2 px-3 py-2 text-left text-sm transition-colors border-b border-[var(--ks-border-subtle,rgba(39,39,42,0.25))] ${
-                    focusedIdx() === 0
+                    nav.isHighlighted(0)
                       ? "bg-[color-mix(in_srgb,var(--ks-primary,#c9a961)_15%,transparent)] text-[var(--ks-accent,#fbbf24)]"
                       : "text-[var(--ks-fg,#ffffff)] hover:bg-[var(--ks-surface-raised,#1a1a1a)]"
                   }`}
@@ -615,26 +691,29 @@ function MultiComboBox<T>(props: ComboBoxMultiProps<T>): JSX.Element {
                   </Show>
                   <span class="flex-1 text-[var(--ks-success-fg,#34d399)]">
                     <Show
-                        when={props.createLabel}
-                        fallback={<>New {props.noun} "<span class="font-medium">{eng.trimmedQuery()}</span>"</>}
-                      >
-                        {(label) => label()(eng.trimmedQuery())}
-                      </Show>
+                      when={props.createLabel}
+                      fallback={<>New {props.noun} "<span class="font-medium">{eng.trimmedQuery()}</span>"</>}
+                    >
+                      {(label) => label()(eng.trimmedQuery())}
+                    </Show>
                   </span>
                 </button>
               </Show>
               <For each={filteredResults()}>
                 {(item, i) => {
                   const displayIdx = () => i() + (showCreateOption() ? 1 : 0);
-                  const isFocused = () => focusedIdx() === displayIdx();
+                  const isFocused = () => nav.isHighlighted(displayIdx());
                   const secondary = () => props.secondaryOf?.(item) ?? null;
                   return (
                     <button
                       type="button"
+                      id={nav.optionId(displayIdx())}
+                      tabIndex={-1}
                       role="option"
                       aria-selected={isFocused()}
+                      data-highlighted={isFocused() ? "" : undefined}
                       data-testid={`${tid("result")}-${idOf(item)}`}
-                      onMouseEnter={() => setFocusedIdx(displayIdx())}
+                      onMouseEnter={() => nav.setActiveIndex(displayIdx())}
                       onClick={() => addToPool(item)}
                       class={`w-full flex items-start gap-2 px-3 py-2 text-left text-sm transition-colors ${
                         isFocused()

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@solidjs/testing-library";
 import { describe, expect, it, vi } from "vitest";
 import Pencil from "../../icons/pencil";
+import { checkPattern } from "../../test/check-pattern";
 import ActionMenu, { RowMenu } from "./ActionMenu";
 
 const items = [
@@ -80,5 +81,22 @@ describe("ActionMenu", () => {
     expect(screen.getByRole("menu")).toBeTruthy();
     await fireEvent.mouseDown(screen.getByRole("button", { name: "Outside" }));
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("passes checkPattern, sets data-state, and supports typeahead", async () => {
+    render(() => <ActionMenu label="Row actions" items={items} onSelect={() => {}} testId="ta-menu" />);
+    const trigger = screen.getByTestId("ta-menu");
+    expect(trigger.getAttribute("data-state")).toBe("closed");
+
+    await fireEvent.click(trigger);
+    await flushMenu();
+    const menu = screen.getByRole("menu");
+    expect(trigger.getAttribute("data-state")).toBe("open");
+    expect(menu.getAttribute("data-state")).toBe("open");
+
+    await checkPattern(menu, "menu");
+
+    await fireEvent.keyDown(menu, { key: "r" });
+    expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Remove" }));
   });
 });

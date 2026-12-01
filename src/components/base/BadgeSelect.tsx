@@ -1,7 +1,8 @@
-import { createEffect, createMemo, createSignal, For, onCleanup, Show, type JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, createUniqueId, For, Show, type JSX } from "solid-js";
 import { Portal } from "solid-js/web";
-import { useTopLayer } from "../../utils/top-layer";
-import { usePopoverMount } from "../../utils/modal-layer";
+import { createListboxNav } from "../../behaviors/listbox-nav";
+import { createPopupLayer } from "../../behaviors/popup-layer";
+import { createTypeahead } from "../../behaviors/typeahead";
 
 export interface BadgeSelectOption {
   /** Stable identity of the option (what `value` matches and `onChange` emits). */
@@ -38,32 +39,16 @@ const POPUP_MIN_WIDTH = 200;
 const POPUP_MAX_HEIGHT = 320;
 const DEFAULT_SEARCH_THRESHOLD = 5;
 
-// Inline, click-to-edit badge picker. Renders as a clickable badge; clicking
-// opens a dropdown anchored to the badge with all options. When more than
-// `searchThreshold` options are present an inline search box auto-appears so a
-// long list stays scannable. Selecting commits immediately via onChange.
-//
-// The popup is rendered into a Portal with `position: fixed`, so it escapes
-// ancestors that have `overflow: hidden` (e.g. rounded card containers) and
-// flips above the trigger when there isn't enough room below it.
-//
-// Domain-free: the caller supplies the options, the value↔label mapping, and
-// (optionally) the badge tone via `badgeClass`. Nothing here knows what the
-// values mean.
-//
-// Intentionally distinct from SearchableSelect: this is a badge-scoped single
-// select — a compact inline chip trigger plus per-value tone DI (`badgeClass`),
-// not a form-control picker. Kept separate so neither component grows a
-// trigger-shape/styling switch; do not merge them.
 export default function BadgeSelect(props: BadgeSelectProps): JSX.Element {
-  const popoverMount = usePopoverMount();
+  const uid = createUniqueId();
+  const listboxId = `${uid}-listbox`;
   const [open, setOpen] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
   const [query, setQuery] = createSignal("");
-  const [popupStyle, setPopupStyle] = createSignal<JSX.CSSProperties>({});
   let triggerRef: HTMLButtonElement | undefined;
   let popupRef: HTMLDivElement | undefined;
   let searchRef: HTMLInputElement | undefined;
+  let listboxRef: HTMLDivElement | undefined;
 
   const threshold = () => props.searchThreshold ?? DEFAULT_SEARCH_THRESHOLD;
   const showSearch = () => (props.options?.length ?? 0) > threshold();
@@ -79,7 +64,8 @@ export default function BadgeSelect(props: BadgeSelectProps): JSX.Element {
     );
   });
 
-  const defaultBadge = () => "bg-[var(--ks-surface-raised,#1a1a1a)] text-[var(--ks-fg-muted,#a1a1aa)] border border-transparent";
+  const defaultBadge = () =>
+    "bg-[var(--ks-surface-raised,#1a1a1a)] text-[var(--ks-fg-muted,#a1a1aa)] border border-transparent";
   const badgeClass = () => props.badgeClass?.(props.value) ?? defaultBadge();
 
   const emptyStateMessage = () => {
@@ -87,62 +73,22 @@ export default function BadgeSelect(props: BadgeSelectProps): JSX.Element {
     return query() ? (props.emptyFilteredLabel ?? "No matching options") : (props.emptyLabel ?? "No options");
   };
 
-  const updatePosition = () => {
-    if (!triggerRef) return;
-    const rect = triggerRef.getBoundingClientRect();
-    const vpHeight = window.innerHeight;
-    const vpWidth = window.innerWidth;
-    const width = Math.max(POPUP_MIN_WIDTH, rect.width);
-    const spaceBelow = vpHeight - rect.bottom;
-    const spaceAbove = rect.top;
-    const flipUp = spaceBelow < POPUP_MAX_HEIGHT && spaceAbove > spaceBelow;
-    const top = flipUp ? Math.max(8, rect.top - POPUP_MAX_HEIGHT - 4) : rect.bottom + 4;
-    const maxHeight = Math.max(
-      160,
-      Math.min(POPUP_MAX_HEIGHT, flipUp ? spaceAbove - 12 : spaceBelow - 12),
-    );
-    const left = Math.min(Math.max(8, rect.left), vpWidth - width - 8);
-    setPopupStyle({
-      position: "fixed",
-      top: `${top}px`,
-      left: `${left}px`,
-      width: `${width}px`,
-      "max-height": `${maxHeight}px`,
-    });
-  };
-
-  createEffect(() => {
-    if (!open()) return;
-    setQuery("");
-    updatePosition();
-    if (showSearch()) queueMicrotask(() => searchRef?.focus());
-
-    const onDocClick = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (triggerRef?.contains(target)) return;
-      if (popupRef?.contains(target)) return;
-      setOpen(false);
-    };
-    const onEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    const onReflow = () => updatePosition();
-
-    document.addEventListener("mousedown", onDocClick);
-    document.addEventListener("keydown", onEsc);
-    window.addEventListener("resize", onReflow);
-    window.addEventListener("scroll", onReflow, true);
-    onCleanup(() => {
-      document.removeEventListener("mousedown", onDocClick);
-      document.removeEventListener("keydown", onEsc);
-      window.removeEventListener("resize", onReflow);
-      window.removeEventListener("scroll", onReflow, true);
-    });
+  const layer = createPopupLayer({
+    open,
+    onOpenChange: (next) => {
+      setOpen(next);
+      if (!next) setQuery("");
+    },
+    getAnchor: () => triggerRef,
+    getPopup: () => popupRef,
+    minWidth: POPUP_MIN_WIDTH,
+    maxHeight: POPUP_MAX_HEIGHT,
   });
 
   const handleSelect = async (next: string) => {
     if (next === props.value) {
       setOpen(false);
+      queueMicrotask(() => triggerRef?.focus());
       return;
     }
     setBusy(true);
@@ -151,18 +97,44 @@ export default function BadgeSelect(props: BadgeSelectProps): JSX.Element {
     } finally {
       setBusy(false);
       setOpen(false);
+      queueMicrotask(() => triggerRef?.focus());
     }
   };
+
+  const nav = createListboxNav<BadgeSelectOption>({
+    items: filtered,
+    idPrefix: uid,
+    onSelect: (opt) => void handleSelect(opt.value),
+  });
+
+  const typeahead = createTypeahead({
+    getLabels: () => filtered().map((o) => o.label),
+    getStartIndex: () => Math.max(0, nav.activeIndex()),
+    onMatch: (idx) => nav.setActiveIndex(idx),
+  });
+
+  createEffect(() => {
+    if (!open()) return;
+    setQuery("");
+    const curIdx = props.options.findIndex((o) => o.value === props.value);
+    if (curIdx >= 0) nav.setActiveIndex(curIdx);
+    else nav.reset();
+    queueMicrotask(() => {
+      if (showSearch()) searchRef?.focus();
+      else listboxRef?.focus();
+    });
+  });
 
   const currentLabel = () =>
     props.options.find((o) => o.value === props.value)?.label ?? props.value;
 
   return (
-    <div class="relative inline-block">
+    <div class="relative inline-block" data-state={layer.stateAttr()}>
       <button
         ref={triggerRef}
         type="button"
         data-testid={props.testId}
+        data-state={layer.stateAttr()}
         aria-haspopup="listbox"
         aria-expanded={open()}
         disabled={props.disabled || busy()}
@@ -175,55 +147,91 @@ export default function BadgeSelect(props: BadgeSelectProps): JSX.Element {
         {busy() ? "…" : currentLabel()}
       </button>
       <Show when={open()}>
-        <Portal mount={popoverMount()}>
+        <Portal mount={layer.mount()}>
           <div
             ref={(el) => {
               popupRef = el;
-              onCleanup(useTopLayer(el));
+              layer.bindPopup(el);
             }}
-            role="listbox"
+            data-state={layer.stateAttr()}
             class="z-[100] rounded-md border border-[var(--ks-border-strong,#3f3f46)] bg-[color-mix(in_srgb,var(--ks-surface-raised,#1a1a1a)_95%,transparent)] backdrop-blur shadow-xl overflow-hidden flex flex-col"
-            style={popupStyle()}
+            style={layer.style()}
           >
             <Show when={showSearch()}>
               <div class="px-2 py-1.5 border-b border-[var(--ks-border,rgba(39,39,42,0.5))]">
                 <input
                   ref={searchRef}
                   type="text"
+                  role="combobox"
+                  aria-expanded={open()}
+                  aria-controls={listboxId}
+                  aria-activedescendant={nav.activeDescendantId()}
+                  aria-autocomplete="list"
+                  aria-label={props.searchPlaceholder ?? "Search options"}
                   value={query()}
                   onInput={(e) => setQuery(e.currentTarget.value)}
+                  onKeyDown={(e) => {
+                    nav.onKeyDown(e);
+                  }}
                   placeholder={props.searchPlaceholder ?? "Search…"}
                   class="w-full px-2 py-1 text-xs bg-[var(--ks-surface-sunken,#141414)] border border-[var(--ks-border,rgba(39,39,42,0.5))] rounded text-[var(--ks-fg,#ffffff)] placeholder:text-[var(--ks-input-placeholder,#71717a)] focus:outline-none focus:border-[color-mix(in_srgb,var(--ks-accent,#fbbf24)_50%,transparent)]"
                 />
               </div>
             </Show>
-            <div class="flex-1 overflow-y-auto">
+            <div
+              ref={listboxRef}
+              id={listboxId}
+              role="listbox"
+              tabIndex={showSearch() ? undefined : -1}
+              aria-label={props.title ?? "Options"}
+              aria-activedescendant={showSearch() ? undefined : nav.activeDescendantId()}
+              onKeyDown={(e) => {
+                if (showSearch()) return;
+                if (e.key === "Tab") {
+                  setOpen(false);
+                  return;
+                }
+                if (nav.onKeyDown(e)) return;
+                typeahead.onKeyDown(e);
+              }}
+              class="flex-1 overflow-y-auto focus:outline-none"
+            >
               <Show
                 when={!props.loading && filtered().length > 0}
                 fallback={<div class="px-3 py-2 text-xs text-[var(--ks-fg-subtle,#71717a)]">{emptyStateMessage()}</div>}
               >
                 <For each={filtered()}>
-                  {(opt) => (
-                    <button
-                      type="button"
-                      role="option"
-                      aria-selected={opt.value === props.value}
-                      onClick={() => handleSelect(opt.value)}
-                      class={`w-full text-left px-3 py-2 text-xs hover:bg-[color-mix(in_srgb,var(--ks-accent,#fbbf24)_10%,transparent)] transition-colors flex items-center justify-between gap-2 ${
-                        opt.value === props.value ? "text-[var(--ks-accent,#fbbf24)]" : "text-[var(--ks-fg,#ffffff)]"
-                      }`}
-                    >
-                      <span class="flex flex-col">
-                        <span class="font-medium">{opt.label}</span>
-                        <Show when={opt.description}>
-                          <span class="text-[10px] text-[var(--ks-fg-subtle,#71717a)]">{opt.description}</span>
+                  {(opt, i) => {
+                    const isSelected = () => opt.value === props.value;
+                    const isHighlighted = () => nav.isHighlighted(i());
+                    return (
+                      <button
+                        type="button"
+                        id={nav.optionId(i())}
+                        tabIndex={-1}
+                        role="option"
+                        aria-selected={isSelected()}
+                        data-highlighted={isHighlighted() ? "" : undefined}
+                        onMouseEnter={() => nav.setActiveIndex(i())}
+                        onClick={() => handleSelect(opt.value)}
+                        class={`w-full text-left px-3 py-2 text-xs transition-colors flex items-center justify-between gap-2 ${
+                          isHighlighted()
+                            ? "bg-[color-mix(in_srgb,var(--ks-accent,#fbbf24)_15%,transparent)]"
+                            : "hover:bg-[color-mix(in_srgb,var(--ks-accent,#fbbf24)_10%,transparent)]"
+                        } ${isSelected() ? "text-[var(--ks-accent,#fbbf24)]" : "text-[var(--ks-fg,#ffffff)]"}`}
+                      >
+                        <span class="flex flex-col">
+                          <span class="font-medium">{opt.label}</span>
+                          <Show when={opt.description}>
+                            <span class="text-[10px] text-[var(--ks-fg-subtle,#71717a)]">{opt.description}</span>
+                          </Show>
+                        </span>
+                        <Show when={isSelected()}>
+                          <span class="text-[var(--ks-accent,#fbbf24)]" aria-hidden="true">✓</span>
                         </Show>
-                      </span>
-                      <Show when={opt.value === props.value}>
-                        <span class="text-[var(--ks-accent,#fbbf24)]" aria-hidden="true">✓</span>
-                      </Show>
-                    </button>
-                  )}
+                      </button>
+                    );
+                  }}
                 </For>
               </Show>
             </div>

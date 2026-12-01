@@ -1,5 +1,16 @@
-import { createSignal, For, onCleanup, onMount, Show, type Component, type JSX } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  createUniqueId,
+  For,
+  onCleanup,
+  Show,
+  type Component,
+  type JSX,
+} from "solid-js";
 import { Dynamic } from "solid-js/web";
+import { createListboxNav } from "../../behaviors/listbox-nav";
+import { createTypeahead } from "../../behaviors/typeahead";
 import ChevronDown from "../../icons/chevron-down";
 
 /** A owned icons icon component (or any component taking size/class). */
@@ -48,8 +59,6 @@ export interface DropdownProps {
   class?: string;
 }
 
-// Maps a presentational status to a dot color. Domain-free: only the three
-// status states are recognized; everything else falls back to neutral gray.
 function statusColor(status?: DropdownItemStatus): string {
   switch (status) {
     case "open":
@@ -61,40 +70,96 @@ function statusColor(status?: DropdownItemStatus): string {
   }
 }
 
-// A generic single-select dropdown: a labeled trigger that opens a panel of
-// items, each optionally carrying a description, icon (or status dot), and
-// badge. Click-outside closes the panel; the chevron rotates while open.
-// Presentational only and domain-free — no baked-in copy or business literals.
 export default function Dropdown(props: DropdownProps): JSX.Element {
+  const uid = createUniqueId();
+  const listboxId = `${uid}-listbox`;
   const [isOpen, setIsOpen] = createSignal(false);
   const [selectedItem, setSelectedItem] = createSignal<DropdownItem | undefined>(
     props.items.find((item) => item.id === props.value),
   );
+  let containerRef: HTMLDivElement | undefined;
+  let triggerRef: HTMLButtonElement | undefined;
+  let listboxRef: HTMLDivElement | undefined;
 
-  const currentSelection = () => selectedItem() ?? props.items.find((i) => i.id === props.value) ?? props.items[0];
-
-  onMount(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Element | null;
-      if (!target?.closest("[data-dropdown-container]")) {
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener("click", handleClickOutside);
-    onCleanup(() => document.removeEventListener("click", handleClickOutside));
-  });
+  const currentSelection = () =>
+    selectedItem() ?? props.items.find((i) => i.id === props.value) ?? props.items[0];
 
   const handleSelect = (item: DropdownItem) => {
     if (item.disabled) return;
     setSelectedItem(item);
     setIsOpen(false);
     props.onSelect?.(item);
+    queueMicrotask(() => triggerRef?.focus());
   };
 
+  const nav = createListboxNav<DropdownItem>({
+    items: () => props.items,
+    idPrefix: uid,
+    isDisabled: (item) => Boolean(item.disabled),
+    onSelect: handleSelect,
+  });
+
+  const typeahead = createTypeahead({
+    getLabels: () => props.items.map((i) => i.label),
+    getStartIndex: () => Math.max(0, nav.activeIndex()),
+    isDisabled: (idx) => Boolean(props.items[idx]?.disabled),
+    onMatch: (idx) => nav.setActiveIndex(idx),
+  });
+
+  const openMenu = () => {
+    if (props.disabled) return;
+    const sel = currentSelection();
+    const selIdx = sel ? props.items.findIndex((i) => i.id === sel.id && !i.disabled) : -1;
+    if (selIdx >= 0) nav.setActiveIndex(selIdx);
+    else nav.reset();
+    setIsOpen(true);
+    queueMicrotask(() => listboxRef?.focus());
+  };
+
+  createEffect(() => {
+    if (!isOpen()) return;
+    const onPointerDown = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (target && containerRef?.contains(target)) return;
+      setIsOpen(false);
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      setIsOpen(false);
+      queueMicrotask(() => triggerRef?.focus());
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onEsc, true);
+    onCleanup(() => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onEsc, true);
+    });
+  });
+
+  const stateAttr = (): "open" | "closed" => (isOpen() ? "open" : "closed");
+
   return (
-    <div class={`relative inline-block ${props.class ?? ""}`} data-dropdown-container>
+    <div
+      ref={containerRef}
+      class={`relative inline-block ${props.class ?? ""}`}
+      data-dropdown-container
+      data-state={stateAttr()}
+    >
       <button
-        onClick={() => !props.disabled && setIsOpen(!isOpen())}
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={isOpen()}
+        aria-controls={isOpen() ? listboxId : undefined}
+        data-state={stateAttr()}
+        onClick={() => (isOpen() ? setIsOpen(false) : openMenu())}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            openMenu();
+          }
+        }}
         disabled={props.disabled}
         class={`flex items-center gap-3 px-4 py-3 bg-[color-mix(in_srgb,var(--ks-surface,#0f0f0f)_50%,transparent)] border border-[var(--ks-border,rgba(39,39,42,0.5))] rounded-lg hover:bg-[color-mix(in_srgb,var(--ks-surface,#0f0f0f)_70%,transparent)] transition-all backdrop-blur-sm select-none ${
           props.disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
@@ -112,50 +177,86 @@ export default function Dropdown(props: DropdownProps): JSX.Element {
             <div class="text-xs text-[var(--ks-fg-muted,#a1a1aa)]">{currentSelection()?.description}</div>
           </Show>
         </div>
-        <ChevronDown size={18} class={`text-[var(--ks-fg-muted,#a1a1aa)] transition-transform ${isOpen() ? "rotate-180" : ""}`} />
+        <ChevronDown
+          size={18}
+          class={`text-[var(--ks-fg-muted,#a1a1aa)] transition-transform ${isOpen() ? "rotate-180" : ""}`}
+        />
       </button>
 
       <Show when={isOpen()}>
-        <div class="absolute top-full left-0 mt-2 w-full bg-[color-mix(in_srgb,var(--ks-surface,#0f0f0f)_95%,transparent)] border border-[var(--ks-border,rgba(39,39,42,0.5))] rounded-lg backdrop-blur-xl z-50 shadow-xl select-none">
+        <div
+          ref={listboxRef}
+          id={listboxId}
+          role="listbox"
+          tabIndex={-1}
+          aria-label={props.placeholder ?? "Options"}
+          aria-activedescendant={nav.activeDescendantId()}
+          data-state={stateAttr()}
+          onKeyDown={(e) => {
+            if (e.key === "Tab") {
+              setIsOpen(false);
+              return;
+            }
+            if (nav.onKeyDown(e)) return;
+            typeahead.onKeyDown(e);
+          }}
+          class="absolute top-full left-0 mt-2 w-full bg-[color-mix(in_srgb,var(--ks-surface,#0f0f0f)_95%,transparent)] border border-[var(--ks-border,rgba(39,39,42,0.5))] rounded-lg backdrop-blur-xl z-50 shadow-xl select-none focus:outline-none"
+        >
           <For each={props.items}>
-            {(item) => (
-              <button
-                onClick={() => handleSelect(item)}
-                disabled={item.disabled}
-                class={`w-full px-4 py-3 flex items-center gap-3 hover:bg-[color-mix(in_srgb,var(--ks-surface-raised,#1a1a1a)_50%,transparent)] transition-all first:rounded-t-lg last:rounded-b-lg select-none ${
-                  currentSelection()?.id === item.id ? "bg-[color-mix(in_srgb,var(--ks-surface-raised,#1a1a1a)_30%,transparent)]" : ""
-                } ${item.disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
-              >
-                <div class="flex items-center gap-2 flex-shrink-0">
-                  <Show
-                    when={item.icon}
-                    fallback={
-                      <Show when={item.status}>
-                        <div
-                          class="w-2 h-2 rounded-full flex-shrink-0"
-                          style={{ background: statusColor(item.status) }}
-                        />
-                      </Show>
-                    }
-                  >
-                    {(Icon) => <Dynamic component={Icon()} size={16} class="text-[var(--ks-accent,#fbbf24)]" />}
-                  </Show>
-                </div>
-                <div class="flex-1 text-left min-w-0">
-                  <div class="font-medium text-[var(--ks-fg,#ffffff)] flex items-center gap-2">
-                    {item.label}
-                    <Show when={item.badge}>
-                      <span class="px-2 py-0.5 text-xs font-medium bg-[color-mix(in_srgb,var(--ks-surface-sunken,#141414)_50%,transparent)] text-[var(--ks-fg-muted,#a1a1aa)] rounded flex-shrink-0">
-                        {item.badge}
-                      </span>
+            {(item, i) => {
+              const isSelected = () => currentSelection()?.id === item.id;
+              const isHighlighted = () => nav.isHighlighted(i());
+              return (
+                <button
+                  type="button"
+                  id={nav.optionId(i())}
+                  tabIndex={-1}
+                  role="option"
+                  aria-selected={isSelected()}
+                  aria-disabled={item.disabled || undefined}
+                  data-highlighted={isHighlighted() ? "" : undefined}
+                  onMouseEnter={() => !item.disabled && nav.setActiveIndex(i())}
+                  onClick={() => handleSelect(item)}
+                  disabled={item.disabled}
+                  class={`w-full px-4 py-3 flex items-center gap-3 transition-all first:rounded-t-lg last:rounded-b-lg select-none ${
+                    isHighlighted()
+                      ? "bg-[color-mix(in_srgb,var(--ks-surface-raised,#1a1a1a)_60%,transparent)]"
+                      : isSelected()
+                        ? "bg-[color-mix(in_srgb,var(--ks-surface-raised,#1a1a1a)_30%,transparent)]"
+                        : "hover:bg-[color-mix(in_srgb,var(--ks-surface-raised,#1a1a1a)_50%,transparent)]"
+                  } ${item.disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
+                >
+                  <div class="flex items-center gap-2 flex-shrink-0">
+                    <Show
+                      when={item.icon}
+                      fallback={
+                        <Show when={item.status}>
+                          <div
+                            class="w-2 h-2 rounded-full flex-shrink-0"
+                            style={{ background: statusColor(item.status) }}
+                          />
+                        </Show>
+                      }
+                    >
+                      {(Icon) => <Dynamic component={Icon()} size={16} class="text-[var(--ks-accent,#fbbf24)]" />}
                     </Show>
                   </div>
-                  <Show when={item.description}>
-                    <div class="text-xs text-[var(--ks-fg-muted,#a1a1aa)] truncate">{item.description}</div>
-                  </Show>
-                </div>
-              </button>
-            )}
+                  <div class="flex-1 text-left min-w-0">
+                    <div class="font-medium text-[var(--ks-fg,#ffffff)] flex items-center gap-2">
+                      {item.label}
+                      <Show when={item.badge}>
+                        <span class="px-2 py-0.5 text-xs font-medium bg-[color-mix(in_srgb,var(--ks-surface-sunken,#141414)_50%,transparent)] text-[var(--ks-fg-muted,#a1a1aa)] rounded flex-shrink-0">
+                          {item.badge}
+                        </span>
+                      </Show>
+                    </div>
+                    <Show when={item.description}>
+                      <div class="text-xs text-[var(--ks-fg-muted,#a1a1aa)] truncate">{item.description}</div>
+                    </Show>
+                  </div>
+                </button>
+              );
+            }}
           </For>
         </div>
       </Show>

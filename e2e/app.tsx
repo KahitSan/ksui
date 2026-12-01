@@ -117,22 +117,74 @@ function ComboBoxSection() {
     id: number;
     name: string;
   } | null>(null);
+  const [multi, setMulti] = createSignal<{ id: number; name: string }[]>([]);
+  const [modalOpen, setModalOpen] = createSignal(false);
+  const [modalSelected, setModalSelected] = createSignal<{
+    id: number;
+    name: string;
+  } | null>(null);
+
+  const searchClients = async (q: string) => {
+    const all = [
+      { id: 1, name: "Client A" },
+      { id: 2, name: "Client B" },
+      { id: 3, name: "Client C" },
+    ];
+    return q ? all.filter((c) => c.name.toLowerCase().includes(q.toLowerCase())) : all;
+  };
+
   return (
     <section data-testid="combobox-section">
       <h2>ComboBox</h2>
       <ComboBox
         selected={selected()}
         onChange={setSelected}
-        search={async () => [
-          { id: 1, name: "Client A" },
-          { id: 2, name: "Client B" },
-        ]}
+        search={searchClients}
         idOf={(c) => c.id}
         labelOf={(c) => c.name}
         icon={Store}
         noun="client"
         testIdPrefix="combo-box"
       />
+      <p data-testid="combobox-selected">{selected()?.name ?? "none"}</p>
+      <ComboBox
+        multiple
+        value={multi()}
+        onChange={setMulti}
+        search={searchClients}
+        idOf={(c) => c.id}
+        labelOf={(c) => c.name}
+        icon={Store}
+        noun="client"
+        testIdPrefix="multi-combo-box"
+      />
+      <button
+        type="button"
+        data-testid="inmodal-combobox-open"
+        onClick={() => setModalOpen(true)}
+      >
+        Open ComboBox Modal
+      </button>
+      <p data-testid="inmodal-combobox-selected">{modalSelected()?.name ?? "none"}</p>
+      {modalOpen() && (
+        <Modal
+          onClose={() => setModalOpen(false)}
+          ariaLabel="ComboBox inside modal"
+        >
+          <div data-testid="inmodal-combobox-body">
+            <ComboBox
+              selected={modalSelected()}
+              onChange={setModalSelected}
+              search={searchClients}
+              idOf={(c) => c.id}
+              labelOf={(c) => c.name}
+              icon={Store}
+              noun="client"
+              testIdPrefix="inmodal-combo-box"
+            />
+          </div>
+        </Modal>
+      )}
     </section>
   );
 }

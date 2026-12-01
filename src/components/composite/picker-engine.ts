@@ -1,17 +1,13 @@
-// Shared popup engine for ComboBox: debounced search, viewport-aware
-// positioning, and the open / click-outside / Escape lifecycle. Both the
-// single- and multi-select renders drive this one engine so there is exactly
-// one copy of the mechanics.
+// Shared popup engine for ComboBox: debounced search, stale-response guard,
+// and popup lifecycle delegated to createPopupLayer.
 
-import { createEffect, createSignal, onCleanup, type JSX } from "solid-js";
+import { createEffect, createSignal, onCleanup } from "solid-js";
+import { createPopupLayer } from "../../behaviors/popup-layer";
 
 const POPUP_MAX_HEIGHT = 360;
 const POPUP_MIN_WIDTH = 320;
 const SEARCH_DEBOUNCE_MS = 200;
 
-// Shared popup engine: debounced search, viewport-aware positioning, and the
-// open/click-outside/Escape lifecycle. Both render modes drive the SAME engine
-// so there is exactly one copy of the mechanics.
 export function createPickerPopup<T>(cfg: {
   search: (q: string) => Promise<T[]>;
   getAnchor: () => HTMLElement | undefined;
@@ -22,6 +18,8 @@ export function createPickerPopup<T>(cfg: {
    *  keeps the typed query (multi mode, whose input lives in the row). Default
    *  true clears it (single mode, whose input lives inside the popup). */
   clearOnDismiss?: boolean;
+  /** Restore focus to anchor on Escape. Default true. */
+  restoreFocusOnEscape?: boolean;
 }) {
   const [open, setOpen] = createSignal(false);
   const [query, setQuery] = createSignal("");
@@ -30,7 +28,6 @@ export function createPickerPopup<T>(cfg: {
   const [loading, setLoading] = createSignal(false);
   const [creating, setCreating] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
-  const [popupStyle, setPopupStyle] = createSignal<JSX.CSSProperties>({});
 
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
   let activeFetchToken = 0;
@@ -81,59 +78,17 @@ export function createPickerPopup<T>(cfg: {
     else close();
   };
 
-  const updatePosition = () => {
-    const anchor = cfg.getAnchor();
-    if (!anchor) return;
-    const rect = anchor.getBoundingClientRect();
-    const vpHeight = window.innerHeight;
-    const vpWidth = window.innerWidth;
-    const width = Math.max(POPUP_MIN_WIDTH, rect.width);
-    const spaceBelow = vpHeight - rect.bottom;
-    const spaceAbove = rect.top;
-    const flipUp = spaceBelow < POPUP_MAX_HEIGHT && spaceAbove > spaceBelow;
-    const top = flipUp ? Math.max(8, rect.top - POPUP_MAX_HEIGHT - 4) : rect.bottom + 4;
-    const maxHeight = Math.max(
-      200,
-      Math.min(POPUP_MAX_HEIGHT, flipUp ? spaceAbove - 12 : spaceBelow - 12),
-    );
-    const left = Math.min(Math.max(8, rect.left), vpWidth - width - 8);
-    setPopupStyle({
-      position: "fixed",
-      top: `${top}px`,
-      left: `${left}px`,
-      width: `${width}px`,
-      "max-height": `${maxHeight}px`,
-    });
-  };
-
-  createEffect(() => {
-    if (!open()) return;
-    updatePosition();
-
-    const onDocClick = (e: MouseEvent) => {
-      const t = e.target as Node;
-      if (cfg.getAnchor()?.contains(t)) return;
-      if (cfg.getPopup()?.contains(t)) return;
-      dismiss();
-    };
-    const onEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        dismiss();
-      }
-    };
-    const onReflow = () => updatePosition();
-
-    document.addEventListener("mousedown", onDocClick);
-    document.addEventListener("keydown", onEsc, true);
-    window.addEventListener("resize", onReflow);
-    window.addEventListener("scroll", onReflow, true);
-    onCleanup(() => {
-      document.removeEventListener("mousedown", onDocClick);
-      document.removeEventListener("keydown", onEsc, true);
-      window.removeEventListener("resize", onReflow);
-      window.removeEventListener("scroll", onReflow, true);
-    });
+  const layer = createPopupLayer({
+    open,
+    onOpenChange: (next) => {
+      if (next) setOpen(true);
+      else dismiss();
+    },
+    getAnchor: cfg.getAnchor,
+    getPopup: cfg.getPopup,
+    minWidth: POPUP_MIN_WIDTH,
+    maxHeight: POPUP_MAX_HEIGHT,
+    restoreFocusOnEscape: cfg.restoreFocusOnEscape,
   });
 
   const trimmedQuery = () => query().trim();
@@ -150,8 +105,11 @@ export function createPickerPopup<T>(cfg: {
     setCreating,
     error,
     setError,
-    popupStyle,
-    updatePosition,
+    popupStyle: layer.style,
+    updatePosition: layer.updatePosition,
+    mount: layer.mount,
+    bindPopup: layer.bindPopup,
+    stateAttr: layer.stateAttr,
     close,
     trimmedQuery,
   };

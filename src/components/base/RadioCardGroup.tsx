@@ -1,4 +1,5 @@
 import { For, type JSX } from "solid-js";
+import { createRovingFocus } from "../../behaviors/roving-focus";
 
 interface RadioCardGroupProps<T> {
   /** The selectable options. */
@@ -58,36 +59,22 @@ export default function RadioCardGroup<T>(props: RadioCardGroupProps<T>): JSX.El
     return i >= 0 ? i : 0;
   };
 
-  const selectByIndex = (idx: number) => {
-    if (props.disabled) return;
-    const list = props.options;
-    if (list.length === 0) return;
-    const wrapped = ((idx % list.length) + list.length) % list.length;
-    props.onChange(keyAt(list[wrapped]));
-    buttonRefs[wrapped]?.focus();
-  };
+  const roving = createRovingFocus({
+    count: () => props.options.length,
+    activeIndex: currentIndex,
+    orientation: "both",
+    onActiveChange: (idx) => {
+      if (props.disabled) return;
+      const item = props.options[idx];
+      if (!item) return;
+      props.onChange(keyAt(item));
+      buttonRefs[idx]?.focus();
+    },
+  });
 
   const onKeyDown = (e: KeyboardEvent) => {
-    switch (e.key) {
-      case "ArrowRight":
-      case "ArrowDown":
-        e.preventDefault();
-        selectByIndex(currentIndex() + 1);
-        break;
-      case "ArrowLeft":
-      case "ArrowUp":
-        e.preventDefault();
-        selectByIndex(currentIndex() - 1);
-        break;
-      case "Home":
-        e.preventDefault();
-        selectByIndex(0);
-        break;
-      case "End":
-        e.preventDefault();
-        selectByIndex(props.options.length - 1);
-        break;
-    }
+    if (props.disabled) return;
+    roving.onKeyDown(e);
   };
 
   const gridClass = () => {
@@ -124,7 +111,6 @@ export default function RadioCardGroup<T>(props: RadioCardGroupProps<T>): JSX.El
         {(option, i) => {
           const k = keyAt(option);
           const selected = () => props.value === k;
-          const isTabStop = () => !props.disabled && (selected() || (!props.value && i() === 0));
           return (
             <button
               ref={(el) => (buttonRefs[i()] = el)}
@@ -132,7 +118,7 @@ export default function RadioCardGroup<T>(props: RadioCardGroupProps<T>): JSX.El
               role="radio"
               aria-checked={selected()}
               aria-disabled={props.disabled}
-              tabIndex={isTabStop() ? 0 : -1}
+              tabIndex={props.disabled ? -1 : roving.tabIndexFor(i())}
               onClick={() => !props.disabled && props.onChange(k)}
               class={`group flex items-center gap-2 rounded-lg border px-3 py-3 text-left text-sm transition-colors cursor-pointer ${props.itemClass ?? ""}`}
               classList={{

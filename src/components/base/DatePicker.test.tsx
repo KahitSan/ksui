@@ -127,4 +127,24 @@ describe("DatePicker", () => {
     expect(range().start).toBe(range().end);
     expect(screen.queryByTestId("datepicker-popover")).toBeNull();
   });
+
+  it("supports 2D grid keyboard navigation and sets data-state", async () => {
+    const [val, setVal] = createSignal<string | null>(null);
+    render(() => <DatePicker value={val()} onChange={setVal} />);
+    const trigger = screen.getByRole("button");
+    expect(trigger.getAttribute("data-state")).toBe("closed");
+
+    await fireEvent.click(trigger);
+    const popover = screen.getByTestId("datepicker-popover");
+    expect(trigger.getAttribute("data-state")).toBe("open");
+    expect(popover.getAttribute("data-state")).toBe("open");
+
+    const grid = screen.getByRole("grid");
+    const cells = [...grid.querySelectorAll<HTMLButtonElement>("button")];
+    cells[0]!.focus();
+    await fireEvent.keyDown(grid, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(cells[1]);
+    await fireEvent.keyDown(grid, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(cells[8]);
+  });
 });
