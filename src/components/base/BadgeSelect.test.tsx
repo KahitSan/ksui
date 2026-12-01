@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, fireEvent, screen } from "@solidjs/testing-library";
+import { checkPattern } from "../../test/check-pattern";
 import BadgeSelect, { type BadgeSelectOption } from "./BadgeSelect";
 
 // BadgeSelect is the generic, domain-free inline picker lifted from kserp's
@@ -84,5 +85,43 @@ describe("BadgeSelect", () => {
     // The active option advertises its selected state to assistive tech.
     const selected = screen.getAllByRole("option").find((o) => o.getAttribute("aria-selected") === "true");
     expect(selected?.textContent).toContain("Admin");
+  });
+
+  it("passes checkPattern in listbox mode and supports keyboard + typeahead selection", async () => {
+    const onChange = vi.fn();
+    const { getByRole } = render(() => (
+      <BadgeSelect value="admin" options={OPTIONS} onChange={onChange} />
+    ));
+    const trigger = getByRole("button");
+    expect(trigger.getAttribute("data-state")).toBe("closed");
+
+    fireEvent.click(trigger);
+    const listbox = await screen.findByRole("listbox");
+    expect(trigger.getAttribute("data-state")).toBe("open");
+
+    await checkPattern(listbox, "listbox");
+
+    fireEvent.keyDown(listbox, { key: "m" });
+    fireEvent.keyDown(listbox, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledWith("member");
+  });
+
+  it("passes checkPattern in searchable combobox mode when options exceed threshold", async () => {
+    const manyOptions: BadgeSelectOption[] = [
+      { value: "a", label: "Alpha" },
+      { value: "b", label: "Beta" },
+      { value: "c", label: "Gamma" },
+    ];
+    const onChange = vi.fn();
+    const { container, getByRole } = render(() => (
+      <BadgeSelect value="a" options={manyOptions} searchThreshold={2} onChange={onChange} />
+    ));
+    fireEvent.click(getByRole("button"));
+    const input = await screen.findByRole("combobox");
+    await checkPattern(container, "combobox");
+
+    fireEvent.keyDown(input, { key: "End" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledWith("c");
   });
 });
