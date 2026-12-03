@@ -42,7 +42,7 @@ export default function FormAdvancedSection(props: FormAdvancedSectionProps) {
         <span>Advanced</span>
       </div>
 
-      <div class="rounded-lg border border-[color-mix(in_srgb,var(--ks-border-strong,#3f3f46)_50%,transparent)] bg-[color-mix(in_srgb,var(--ks-bg,#0a0a0a)_40%,transparent)] p-3">
+      <div class="rounded-lg border border-[color-mix(in_srgb,var(--ks-border-strong,#3f3f46)_50%,transparent)] bg-[var(--ks-overlay-surface,#18181b)] p-3">
         <FormField label="Tax">
           <SegmentedFilter
             options={[
@@ -149,7 +149,7 @@ export default function FormAdvancedSection(props: FormAdvancedSectionProps) {
       </div>
 
       <div
-        class="rounded-lg border border-[color-mix(in_srgb,var(--ks-border-strong,#3f3f46)_50%,transparent)] bg-[color-mix(in_srgb,var(--ks-bg,#0a0a0a)_40%,transparent)] p-4 relative"
+        class="rounded-lg border border-[color-mix(in_srgb,var(--ks-border-strong,#3f3f46)_50%,transparent)] bg-[var(--ks-overlay-surface,#18181b)] p-4 relative"
         classList={{ "opacity-60": !props.canShare }}
         title={
           props.canShare
