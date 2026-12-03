@@ -71,7 +71,7 @@ export default function KpiCard(props: KpiCardProps): JSX.Element {
 
   return (
     <div
-      class={`rounded-lg border border-[var(--ks-border,rgba(39,39,42,0.5))] bg-[var(--ks-surface,#0f0f0f)]/50 p-4 relative overflow-hidden ${
+      class={`rounded-lg border border-[var(--ks-border,rgba(39,39,42,0.5))] bg-[var(--ks-overlay-surface,#18181b)] p-4 relative overflow-hidden ${
         props.clipClass ?? ""
       } ${props.class ?? ""}`}
     >
