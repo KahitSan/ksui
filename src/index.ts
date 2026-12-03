@@ -63,6 +63,7 @@ export { default as SegmentedFilter, type SegmentedFilterProps, type SegmentedFi
 export { default as MultiSelectGroup, type MultiSelectGroupProps, type MultiSelectGroupVariant, type MultiSelectOption } from "./components/base/MultiSelectGroup";
 export { default as CopyButton } from "./components/base/CopyButton";
 export { default as KpiCard, type KpiCardProps, type KpiTone } from "./components/base/KpiCard";
+export { default as MaskedValue, MASKED_VALUE, MASKED_PHP } from "./components/base/MaskedValue";
 export { default as RadioCardGroup } from "./components/base/RadioCardGroup";
 export { default as FormErrorBanner } from "./components/base/FormErrorBanner";
 export { default as TagPill } from "./components/base/TagPill";
