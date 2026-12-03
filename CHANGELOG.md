@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.53.0
+
+### Minor Changes
+
+- eb8800e: Add `MaskedValue`, with the `MASKED_VALUE` and `MASKED_PHP` strings, to stand in for a hidden value without showing its length, sign or amount.
+
 ## 0.52.1
 
 ### Patch Changes
