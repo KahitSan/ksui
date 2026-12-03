@@ -194,6 +194,18 @@ A data table with search, column sorting, and pagination built in. It runs in tw
 
 ---
 
+### BarChart
+
+One series of vertical bars. Bars start at zero, and a negative value hangs below it. Above 8 points only the first and last labels show. An "All values" list gives every value without hover. Labels render as text.
+
+```tsx
+import { BarChart } from "@kahitsan/ksui";
+
+<BarChart label="Visits by month" points={[{ label: "June", value: 12 }]} />
+```
+
+Optional props: `format`, `formatShort`, `allValuesLabel`, `emptyText`. Style hooks: `--ksui-bar-chart-fg`, `--ksui-bar-chart-muted`, `--ksui-bar-chart-bar`, `--ksui-bar-chart-line`, `--ksui-bar-chart-height`.
+
 ## ERP components
 
 These assume our ERP host. Many of them ask our ERP backend for data over the network. Outside our ERP, or without a stubbed backend, they show an empty or "could not load" state, which is safe but means you will not see real data.
