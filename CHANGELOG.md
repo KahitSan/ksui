@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.53.1
+
+### Patch Changes
+
+- 143cfd3: Modals, data tables, KPI cards, flow graph nodes, month calendars, transaction form panels and the camera dialog now use one flat surface color (`--ks-overlay-surface`). The default modal border is neutral instead of amber. A danger modal keeps its red border.
+
 ## 0.53.0
 
 ### Minor Changes
