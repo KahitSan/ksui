@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@solidjs/testing-library";
 import { DataTable } from "./DataTable";
+import KpiCard from "./KpiCard";
 import Modal from "./Modal";
 
 const css = (id: string) => document.getElementById(id)?.textContent ?? "";
@@ -21,12 +22,22 @@ describe("surface defaults", () => {
     expect(css("ksui-modal-style")).toContain(
       ".ksui-modal-card.danger{border-color:var(--ksui-modal-border-danger,rgba(239,68,68,0.3));}",
     );
+    expect(css("ksui-modal-style")).toContain(
+      ".ksui-modal-sheet-card.danger{border-color:var(--ksui-modal-border-danger,rgba(239,68,68,0.3));}",
+    );
   });
 
   it("paints the data table card with the same flat color", () => {
     render(() => <DataTable columns={[{ data: "name" }]} data={[{ name: "Alpha" }]} />);
     const card = rules("ksui-datatable-style", /^\.ksui-datatable\{/);
     expect(card).toContain("background:var(--ksui-dt-card-bg,var(--ks-overlay-surface,#18181b))");
+    expect(card).not.toContain("gradient");
+  });
+
+  it("paints the KPI card with the same flat color", () => {
+    const { container } = render(() => <KpiCard label="Revenue" value="1" tone="info" icon={() => <svg />} />);
+    const card = container.firstElementChild?.getAttribute("class") ?? "";
+    expect(card).toContain("bg-[var(--ks-overlay-surface,#18181b)]");
     expect(card).not.toContain("gradient");
   });
 });
