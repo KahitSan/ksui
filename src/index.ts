@@ -55,6 +55,7 @@ export { default as ImageCropper } from "./components/base/ImageCropper";
 export { default as ImageViewer } from "./components/base/ImageViewer";
 export { default as ProgressBar, type ProgressBarProps, type ProgressBarVariant, type ProgressColor } from "./components/base/ProgressBar";
 export { default as ChartLegend } from "./components/base/ChartLegend";
+export { default as BarChart, type BarChartProps, type BarChartPoint } from "./components/base/BarChart";
 
 // Plugin reusability backlog: atoms migrated from per-plugin copies into the
 // single canonical package.
