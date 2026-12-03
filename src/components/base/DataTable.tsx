@@ -66,7 +66,7 @@ const STYLE_ID = "ksui-datatable-style";
 // still win over the token layer per the old-name-stays-the-read-point rule.
 //
 // Full list of overridable vars (role -> token):
-//   --ksui-dt-card-bg      outer card background -> --ks-surface / --ks-surface-raised gradient
+//   --ksui-dt-card-bg      outer card background -> --ks-overlay-surface (flat)
 //   --ksui-dt-radius       outer card / control corner radius (0.625rem, not a color)
 //   --ksui-dt-border       card / header / footer / control border -> --ks-border
 //   --ksui-dt-row-border   row divider + expansion-row top border -> --ks-border-subtle
@@ -98,7 +98,7 @@ const STYLE_ID = "ksui-datatable-style";
 // infers column semantics from data.
 //
 const DATATABLE_CSS = `
-.ksui-datatable{background:var(--ksui-dt-card-bg,linear-gradient(135deg,var(--ks-surface,#0f0f0f) 0%,var(--ks-surface-raised,#1a1a1a) 100%));border:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));border-radius:var(--ksui-dt-radius,0.625rem);color:var(--ksui-dt-fg,var(--ks-fg,#ffffff));box-shadow:0 1px 2px rgba(0,0,0,0.3),0 8px 20px -10px rgba(0,0,0,0.5);}
+.ksui-datatable{background:var(--ksui-dt-card-bg,var(--ks-overlay-surface,#18181b));border:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));border-radius:var(--ksui-dt-radius,0.625rem);color:var(--ksui-dt-fg,var(--ks-fg,#ffffff));box-shadow:0 1px 2px rgba(0,0,0,0.3),0 8px 20px -10px rgba(0,0,0,0.5);}
 .ksui-datatable-header{display:flex;flex-wrap:wrap;align-items:center;gap:0.75rem;border-bottom:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));padding:0.75rem 0.875rem;}
 .ksui-datatable-filters-inline{display:none;flex:1 1 0%;}
 .ksui-datatable-filters-mobile{display:block;flex:1 1 0%;}

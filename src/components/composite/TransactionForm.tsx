@@ -658,7 +658,7 @@ export default function TransactionForm(props: TransactionFormProps) {
                 data-testid="transactions-form-transfer-fee-field"
               >
                 <FormField label="Transfer fee *">
-                  <div class="flex items-center gap-2 px-3 py-2 border bg-[color-mix(in_srgb,var(--ks-bg,#0a0a0a)_50%,transparent)] border-[color-mix(in_srgb,var(--ks-info,#38bdf8)_30%,transparent)] ks-hud-clip-button focus-within:border-[color-mix(in_srgb,var(--ks-info,#38bdf8)_60%,transparent)] transition-colors">
+                  <div class="flex items-center gap-2 px-3 py-2 border bg-[var(--ks-overlay-surface,#18181b)] border-[color-mix(in_srgb,var(--ks-info,#38bdf8)_30%,transparent)] ks-hud-clip-button focus-within:border-[color-mix(in_srgb,var(--ks-info,#38bdf8)_60%,transparent)] transition-colors">
                     <span class="text-lg font-bold text-[var(--ks-fg-subtle,#71717a)] tabular-nums">
                       ₱
                     </span>
@@ -1100,7 +1100,7 @@ export default function TransactionForm(props: TransactionFormProps) {
           </Show>
         </div>
 
-        <div class="px-5 sm:px-6 py-4 border-t border-[color-mix(in_srgb,var(--ks-border,rgba(39,39,42,0.5))_60%,transparent)] bg-[var(--ks-bg,#0a0a0a)] flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0"
+        <div class="px-5 sm:px-6 py-4 border-t border-[color-mix(in_srgb,var(--ks-border,rgba(39,39,42,0.5))_60%,transparent)] bg-[var(--ks-overlay-surface,#18181b)] flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0"
           classList={{ "ks-transaction-compact-footer": compact() }}>
           <div class="text-xs text-[var(--ks-fg-subtle,#71717a)]">
             <span class="text-[var(--ks-fg-subtle,#71717a)]">Will record as </span>

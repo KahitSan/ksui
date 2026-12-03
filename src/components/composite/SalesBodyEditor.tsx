@@ -252,7 +252,7 @@ export default function SalesBodyEditor(props: SalesBodyEditorProps) {
                 <div class="text-xs text-[var(--ks-fg-subtle,#71717a)]">No active packages.</div>
               }
             >
-              <div class="space-y-1.5 max-h-56 overflow-y-auto rounded-md border border-[color-mix(in_srgb,var(--ks-success,#10b981)_15%,transparent)] p-2 bg-[color-mix(in_srgb,var(--ks-bg,#0a0a0a)_40%,transparent)]">
+              <div class="space-y-1.5 max-h-56 overflow-y-auto rounded-md border border-[color-mix(in_srgb,var(--ks-success,#10b981)_15%,transparent)] p-2 bg-[var(--ks-overlay-surface,#18181b)]">
                 <For each={packages()}>
                   {(pkg) => (
                     <div class="space-y-1">

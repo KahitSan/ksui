@@ -24,8 +24,8 @@ const MONTH_CALENDAR_CSS = `
 .ksui-month-calendar__today-button{padding:.375rem .625rem;font-size:.75rem;line-height:1rem;font-weight:500;}
 .ksui-month-calendar__grid{overflow:hidden;border:1px solid var(--ksui-month-calendar-border,var(--ks-border,rgba(39,39,42,0.5)));border-radius:.5rem;background:var(--ksui-month-calendar-gap,var(--ks-border,rgba(39,39,42,0.5)));}
 .ksui-month-calendar__header,.ksui-month-calendar__week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;}
-.ksui-month-calendar__columnheader{padding:.5rem .25rem;background:var(--ksui-month-calendar-surface,var(--ks-surface,#0f0f0f));color:var(--ksui-month-calendar-subtle,var(--ks-fg-subtle,#71717a));font-size:.6875rem;line-height:1rem;font-weight:600;text-align:center;text-transform:uppercase;letter-spacing:.05em;}
-.ksui-month-calendar__cell{min-width:0;min-height:5rem;background:var(--ksui-month-calendar-surface,var(--ks-surface,#0f0f0f));}
+.ksui-month-calendar__columnheader{padding:.5rem .25rem;background:var(--ksui-month-calendar-surface,var(--ks-overlay-surface,#18181b));color:var(--ksui-month-calendar-subtle,var(--ks-fg-subtle,#71717a));font-size:.6875rem;line-height:1rem;font-weight:600;text-align:center;text-transform:uppercase;letter-spacing:.05em;}
+.ksui-month-calendar__cell{min-width:0;min-height:5rem;background:var(--ksui-month-calendar-surface,var(--ks-overlay-surface,#18181b));}
 .ksui-month-calendar__cell--outside{color:var(--ksui-month-calendar-subtle,var(--ks-fg-subtle,#71717a));}
 .ksui-month-calendar__cell--hidden{visibility:hidden;}
 .ksui-month-calendar__day-label{display:inline-flex;align-items:center;justify-content:center;min-width:1.5rem;height:1.5rem;margin:.25rem;padding:0 .25rem;border-radius:9999px;color:var(--ksui-month-calendar-muted,var(--ks-fg-muted,#a1a1aa));font-size:.75rem;line-height:1rem;font-variant-numeric:tabular-nums;}

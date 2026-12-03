@@ -24,7 +24,7 @@
 
 /* Card background */
 .card-bg {
-  background: linear-gradient(135deg, var(--ks-surface, #0f0f0f) 0%, var(--ks-surface-raised, #1a1a1a) 100%);
+  background: var(--ks-overlay-surface, #18181b);
 }
 .light .card-bg {
   background: #f2f4f6;
