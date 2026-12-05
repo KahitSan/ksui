@@ -17,30 +17,55 @@ export default function CameraCapture(props: Props) {
   const [stream, setStream] = createSignal<MediaStream | null>(null);
   const [error, setError] = createSignal("");
   const [captured, setCaptured] = createSignal<string | null>(null);
+  let closeRef: HTMLButtonElement | undefined;
+  let left = false;
+  const opener = document.activeElement as HTMLElement | null;
+
+  /** Escape closes the camera only, not the window behind it. */
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    props.onClose();
+  }
 
   onMount(async () => {
+    closeRef?.focus();
     stream()
       ?.getTracks()
       .forEach((t) => t.stop());
     try {
       const s = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } },
+        video: {
+          facingMode: "environment",
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+        },
         audio: false,
       });
+      // The permission question can outlast the window; the camera must not stay on.
+      if (left) return s.getTracks().forEach((t) => t.stop());
       setStream(s);
       if (videoRef) {
         videoRef.srcObject = s;
         videoRef.play();
       }
     } catch {
-      setError("Could not access camera. Check permissions or try the Browse button instead.");
+      setError(
+        "Could not access camera. Check permissions or try the Browse button instead."
+      );
     }
   });
 
   onCleanup(() => {
+    left = true;
     stream()
       ?.getTracks()
       .forEach((t) => t.stop());
+    queueMicrotask(() => {
+      if (opener?.isConnected && document.activeElement === document.body)
+        opener.focus();
+    });
   });
 
   function takePhoto() {
@@ -59,12 +84,14 @@ export default function CameraCapture(props: Props) {
     canvasRef.toBlob(
       (blob) => {
         if (blob) {
-          const file = new File([blob], `capture-${Date.now()}.jpg`, { type: "image/jpeg" });
+          const file = new File([blob], `capture-${Date.now()}.jpg`, {
+            type: "image/jpeg",
+          });
           onCapture(file);
         }
       },
       "image/jpeg",
-      0.9,
+      0.9
     );
   }
 
@@ -75,6 +102,10 @@ export default function CameraCapture(props: Props) {
   return (
     <div
       data-testid="camera-capture-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Camera"
+      on:keydown={onKeyDown}
       class="fixed inset-0 z-[60] flex items-center justify-center bg-[var(--ks-overlay,rgba(0,0,0,0.7))] backdrop-blur-sm p-4"
     >
       <div class="bg-[var(--ks-overlay-surface,#18181b)] rounded-xl border border-[var(--ks-border-strong,#3f3f46)] overflow-hidden max-w-lg w-full shadow-2xl">
@@ -86,6 +117,8 @@ export default function CameraCapture(props: Props) {
             <Camera size={16} /> Camera
           </span>
           <button
+            ref={closeRef}
+            type="button"
             onClick={() => props.onClose()}
             class="text-[var(--ks-fg-subtle,#71717a)] hover:text-[var(--ks-fg-muted,#a1a1aa)] cursor-pointer"
             aria-label="Close camera"
@@ -96,8 +129,15 @@ export default function CameraCapture(props: Props) {
 
         <Show when={error()}>
           <div class="p-6 text-center">
-            <p class="text-sm text-[var(--ks-danger-fg,#f87171)] mb-3">{error()}</p>
-            <Button intent="secondary" variant="ghost" onClick={() => props.onClose()}>
+            <p class="text-sm text-[var(--ks-danger-fg,#f87171)] mb-3">
+              {error()}
+            </p>
+            <Button
+              type="button"
+              intent="secondary"
+              variant="ghost"
+              onClick={() => props.onClose()}
+            >
               Close
             </Button>
           </div>
@@ -106,10 +146,20 @@ export default function CameraCapture(props: Props) {
         <Show when={!error()}>
           <div class="relative bg-[var(--ks-surface,#0f0f0f)] aspect-video">
             <Show when={!captured()}>
-              <video ref={videoRef} autoplay playsinline muted class="w-full h-full object-cover" />
+              <video
+                ref={videoRef}
+                autoplay
+                playsinline
+                muted
+                class="w-full h-full object-cover"
+              />
             </Show>
             <Show when={captured()}>
-              <img src={captured()!} alt="Captured" class="w-full h-full object-cover" />
+              <img
+                src={captured()!}
+                alt="Captured"
+                class="w-full h-full object-cover"
+              />
             </Show>
             <canvas ref={canvasRef} class="hidden" />
           </div>
@@ -119,10 +169,20 @@ export default function CameraCapture(props: Props) {
               when={!captured()}
               fallback={
                 <>
-                  <Button intent="secondary" variant="ghost" onClick={retake}>
+                  <Button
+                    type="button"
+                    intent="secondary"
+                    variant="ghost"
+                    onClick={retake}
+                  >
                     Retake
                   </Button>
-                  <Button intent="primary" variant="clip1" onClick={confirmCapture}>
+                  <Button
+                    type="button"
+                    intent="primary"
+                    variant="clip1"
+                    onClick={confirmCapture}
+                  >
                     Use Photo
                   </Button>
                 </>

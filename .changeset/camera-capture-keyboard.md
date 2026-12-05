@@ -1,0 +1,5 @@
+---
+"@kahitsan/ksui": patch
+---
+
+`CameraCapture` is a named dialog that takes the focus, closes on Escape without closing the window behind it, gives the focus back, stops a camera that answers after the window closed, and no longer submits a form that holds it. The look does not change.
