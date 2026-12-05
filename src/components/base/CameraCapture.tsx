@@ -27,10 +27,12 @@ export default function CameraCapture(props: Props) {
 
   /** Escape closes the camera only, not the window behind it. */
   function onKeyDown(event: KeyboardEvent) {
-    if (event.key !== "Escape") return;
+    const held = event.key === "Enter" && event.repeat;
+    if (event.key !== "Escape" && !held) return;
     event.preventDefault();
     event.stopPropagation();
-    props.onClose();
+    // The focus moves to the next step's button, which a held Enter would press unseen.
+    if (!held) props.onClose();
   }
   // On the document: a press on the backdrop leaves the focus outside the dialog.
   document.addEventListener("keydown", onKeyDown, true);

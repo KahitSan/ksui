@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import CameraCapture from "./CameraCapture";
+import { checkPattern } from "../../test/check-pattern";
 
 const stop = vi.fn();
 const stream = { getTracks: () => [{ stop }] } as unknown as MediaStream;
@@ -26,6 +27,28 @@ describe("CameraCapture", () => {
     expect(document.activeElement).toBe(
       screen.getByRole("button", { name: "Close camera" })
     );
+  });
+
+  it("follows the dialog pattern", async () => {
+    camera(async () => stream);
+    render(() => <CameraCapture onCapture={() => {}} onClose={() => {}} />);
+    await tick();
+    await checkPattern(screen.getByRole("dialog"), "dialog");
+  });
+
+  it("ignores a held Enter, and keeps a first press", async () => {
+    camera(async () => stream);
+    const outer = vi.fn();
+    window.addEventListener("keydown", outer);
+    render(() => <CameraCapture onCapture={() => {}} onClose={() => {}} />);
+    await tick();
+    // A prevented keydown never becomes the button's click.
+    const held = fireEvent.keyDown(document.activeElement!, { key: "Enter", repeat: true });
+    expect(held).toBe(false);
+    expect(outer).not.toHaveBeenCalled();
+    expect(fireEvent.keyDown(document.activeElement!, { key: "Enter" })).toBe(true);
+    expect(outer).toHaveBeenCalledOnce();
+    window.removeEventListener("keydown", outer);
   });
 
   it("closes on Escape without passing the key on", async () => {
