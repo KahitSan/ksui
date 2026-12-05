@@ -1,5 +1,13 @@
 # @kahitsan/ksui
 
+## 0.55.1
+
+### Patch Changes
+
+- b97de6d: `CameraCapture` is a named dialog that takes the focus, closes on Escape without closing the window behind it, gives the focus back, stops a camera that answers after the window closed, and no longer submits a form that holds it. The look does not change.
+
+  The focus now stays inside it through a photo and a retake, Escape works after a press on the backdrop, and Retake shows the live picture again. A held Enter presses nothing more.
+
 ## 0.55.0
 
 ### Minor Changes
