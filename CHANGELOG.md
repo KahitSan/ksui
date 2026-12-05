@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.55.0
+
+### Minor Changes
+
+- 716f062: `TransactionForm` takes an optional `existingAttachmentRawHref`, so saved files that are private can be drawn from an authed route. Without it nothing changes.
+
 ## 0.54.0
 
 ### Minor Changes
