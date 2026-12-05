@@ -66,6 +66,25 @@ describe("CameraCapture", () => {
     expect(outer).not.toHaveBeenCalled();
   });
 
+  it("gives the focus back and ignores a key still held after it left", async () => {
+    camera(async () => stream);
+    const opener = document.body.appendChild(document.createElement("button"));
+    opener.focus();
+    const outer = vi.fn();
+    const view = render(() => <CameraCapture onCapture={() => {}} onClose={() => {}} />);
+    await tick();
+    view.unmount();
+    await tick();
+    expect(document.activeElement).toBe(opener);
+    opener.addEventListener("keydown", outer);
+    for (const key of ["Escape", "Enter"])
+      expect(fireEvent.keyDown(opener, { key, repeat: true })).toBe(false);
+    expect(outer).not.toHaveBeenCalled();
+    fireEvent.keyUp(opener, { key: "Enter" });
+    expect(fireEvent.keyDown(opener, { key: "Enter", repeat: true })).toBe(true);
+    opener.remove();
+  });
+
   it("keeps the focus and the preview through a photo and a retake", async () => {
     camera(async () => stream);
     HTMLCanvasElement.prototype.getContext = vi.fn(() => ({ drawImage: () => {} })) as never;

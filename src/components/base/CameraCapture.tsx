@@ -12,6 +12,24 @@ interface Props {
   onClose: () => void;
 }
 
+/** A key still held when the camera leaves must not act on the window behind it. */
+function swallowHeldKey() {
+  const onDown = (event: KeyboardEvent) => {
+    if (!event.repeat) return done();
+    if (event.key !== "Escape" && event.key !== "Enter") return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  const done = () => {
+    window.removeEventListener("keydown", onDown, true);
+    window.removeEventListener("keyup", done, true);
+    window.removeEventListener("blur", done);
+  };
+  window.addEventListener("keydown", onDown, true);
+  window.addEventListener("keyup", done, true);
+  window.addEventListener("blur", done);
+}
+
 export default function CameraCapture(props: Props) {
   let videoRef: HTMLVideoElement | undefined;
   let canvasRef: HTMLCanvasElement | undefined;
@@ -86,6 +104,7 @@ export default function CameraCapture(props: Props) {
   onCleanup(() => {
     left = true;
     document.removeEventListener("keydown", onKeyDown, true);
+    swallowHeldKey();
     untrap?.();
     stream()
       ?.getTracks()
