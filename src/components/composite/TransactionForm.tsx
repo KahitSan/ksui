@@ -32,9 +32,10 @@ import SearchableSelect from "./SearchableSelect";
 import type { PaymentAccountOption } from "./PaymentAccountPicker";
 import CameraCapture from "../base/CameraCapture";
 import AddAttachmentTile from "../base/AddAttachmentTile";
-import ExistingAttachmentTile, {
-  type ExistingAttachment,
-} from "../base/ExistingAttachmentTile";
+import type { ExistingAttachment } from "../base/ExistingAttachmentTile";
+import TransactionSavedAttachments, {
+  type SavedAttachmentRawHref,
+} from "./TransactionSavedAttachments";
 import FormField from "../base/FormField";
 import DatePicker from "../base/DatePicker";
 import Button from "../base/Button";
@@ -290,6 +291,8 @@ export interface TransactionFormProps {
   pendingFiles: PendingFile[];
   setPendingFiles: (v: PendingFile[]) => void;
   existingAttachments?: TransactionAttachment[];
+  /** Authed route for a private saved file; without it the tile draws `s3_link`. */
+  existingAttachmentRawHref?: SavedAttachmentRawHref;
   onDeleteExistingAttachment?: (attachmentId: number) => Promise<void> | void;
   accounts: TransactionAccount[];
   orgMembers: TransactionOrgMember[];
@@ -985,15 +988,11 @@ export default function TransactionForm(props: TransactionFormProps) {
             </div>
 
             <div class="flex gap-2 overflow-x-auto pt-3 pr-3 pb-2 items-start">
-              <For each={props.existingAttachments ?? []}>
-                {(att) => (
-                  <ExistingAttachmentTile
-                    attachment={att}
-                    testId="transaction-form-existing-attachment"
-                    onDelete={props.onDeleteExistingAttachment}
-                  />
-                )}
-              </For>
+              <TransactionSavedAttachments
+                attachments={props.existingAttachments}
+                rawHref={props.existingAttachmentRawHref}
+                onDelete={props.onDeleteExistingAttachment}
+              />
               <For each={props.pendingFiles}>
                 {(pf) => (
                   <div class="relative group shrink-0">
