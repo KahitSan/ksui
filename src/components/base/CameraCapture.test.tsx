@@ -15,6 +15,8 @@ function camera(getUserMedia: () => Promise<MediaStream>) {
 describe("CameraCapture", () => {
   afterEach(() => {
     cleanup();
+    // A camera that left waits for a key release; the next test must not inherit it.
+    fireEvent.keyUp(window, { key: "Enter" });
     stop.mockClear();
     vi.unstubAllGlobals();
   });
