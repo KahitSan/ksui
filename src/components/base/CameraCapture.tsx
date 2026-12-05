@@ -1,10 +1,11 @@
 // Vendored into plugin remotes.
 // getUserMedia camera capture modal. Button is ksui's own base primitive.
 
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, onCleanup, onMount, Show, untrack } from "solid-js";
 import Button from "./Button";
 import Camera from "../../icons/camera";
 import X from "../../icons/x";
+import { useFocusTrap } from "../../utils/dom";
 
 interface Props {
   onCapture: (file: File) => void;
@@ -18,6 +19,9 @@ export default function CameraCapture(props: Props) {
   const [error, setError] = createSignal("");
   const [captured, setCaptured] = createSignal<string | null>(null);
   let closeRef: HTMLButtonElement | undefined;
+  let dialogRef: HTMLDivElement | undefined;
+  let actionsRef: HTMLDivElement | undefined;
+  let untrap: (() => void) | undefined;
   let left = false;
   const opener = document.activeElement as HTMLElement | null;
 
@@ -28,8 +32,31 @@ export default function CameraCapture(props: Props) {
     event.stopPropagation();
     props.onClose();
   }
+  // On the document: a press on the backdrop leaves the focus outside the dialog.
+  document.addEventListener("keydown", onKeyDown, true);
+
+  function showStream(video: HTMLVideoElement, s: MediaStream) {
+    video.srcObject = s;
+    void video.play()?.catch(() => {});
+  }
+
+  /** Retake builds a new video element, which needs the running stream again. */
+  function holdVideo(video: HTMLVideoElement) {
+    videoRef = video;
+    const s = untrack(stream);
+    if (s) showStream(video, s);
+  }
+
+  /** The pressed button leaves with its step, so the next step's last button takes the focus. */
+  function focusNext() {
+    queueMicrotask(() => {
+      const buttons = actionsRef?.querySelectorAll("button");
+      buttons?.[buttons.length - 1]?.focus();
+    });
+  }
 
   onMount(async () => {
+    untrap = useFocusTrap(dialogRef);
     closeRef?.focus();
     stream()
       ?.getTracks()
@@ -46,10 +73,7 @@ export default function CameraCapture(props: Props) {
       // The permission question can outlast the window; the camera must not stay on.
       if (left) return s.getTracks().forEach((t) => t.stop());
       setStream(s);
-      if (videoRef) {
-        videoRef.srcObject = s;
-        videoRef.play();
-      }
+      if (videoRef) showStream(videoRef, s);
     } catch {
       setError(
         "Could not access camera. Check permissions or try the Browse button instead."
@@ -59,6 +83,8 @@ export default function CameraCapture(props: Props) {
 
   onCleanup(() => {
     left = true;
+    document.removeEventListener("keydown", onKeyDown, true);
+    untrap?.();
     stream()
       ?.getTracks()
       .forEach((t) => t.stop());
@@ -76,6 +102,7 @@ export default function CameraCapture(props: Props) {
     if (!ctx) return;
     ctx.drawImage(videoRef, 0, 0);
     setCaptured(canvasRef.toDataURL("image/jpeg", 0.9));
+    focusNext();
   }
 
   function confirmCapture() {
@@ -97,15 +124,16 @@ export default function CameraCapture(props: Props) {
 
   function retake() {
     setCaptured(null);
+    focusNext();
   }
 
   return (
     <div
+      ref={dialogRef}
       data-testid="camera-capture-modal"
       role="dialog"
       aria-modal="true"
       aria-label="Camera"
-      on:keydown={onKeyDown}
       class="fixed inset-0 z-[60] flex items-center justify-center bg-[var(--ks-overlay,rgba(0,0,0,0.7))] backdrop-blur-sm p-4"
     >
       <div class="bg-[var(--ks-overlay-surface,#18181b)] rounded-xl border border-[var(--ks-border-strong,#3f3f46)] overflow-hidden max-w-lg w-full shadow-2xl">
@@ -147,7 +175,7 @@ export default function CameraCapture(props: Props) {
           <div class="relative bg-[var(--ks-surface,#0f0f0f)] aspect-video">
             <Show when={!captured()}>
               <video
-                ref={videoRef}
+                ref={holdVideo}
                 autoplay
                 playsinline
                 muted
@@ -164,7 +192,7 @@ export default function CameraCapture(props: Props) {
             <canvas ref={canvasRef} class="hidden" />
           </div>
 
-          <div class="flex items-center justify-center gap-3 p-3">
+          <div ref={actionsRef} class="flex items-center justify-center gap-3 p-3">
             <Show
               when={!captured()}
               fallback={

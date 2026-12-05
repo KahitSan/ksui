@@ -43,6 +43,25 @@ describe("CameraCapture", () => {
     expect(outer).not.toHaveBeenCalled();
   });
 
+  it("keeps the focus and the preview through a photo and a retake", async () => {
+    camera(async () => stream);
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({ drawImage: () => {} })) as never;
+    HTMLCanvasElement.prototype.toDataURL = vi.fn(() => "data:image/jpeg;base64,");
+    const onClose = vi.fn();
+    render(() => <CameraCapture onCapture={() => {}} onClose={onClose} />);
+    await tick();
+    fireEvent.click(screen.getByRole("button", { name: "Take photo" }));
+    await tick();
+    expect(document.activeElement?.textContent).toContain("Use Photo");
+    fireEvent.click(screen.getByRole("button", { name: "Retake" }));
+    await tick();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Take photo" }));
+    expect(document.querySelector("video")!.srcObject).toBe(stream);
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it("stops a camera that answers after the window left", async () => {
     let answer!: (value: MediaStream) => void;
     camera(() => new Promise((done) => (answer = done)));
