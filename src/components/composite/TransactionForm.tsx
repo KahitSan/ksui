@@ -7,7 +7,7 @@
 // advanced-fields toggle entirely, for a caller that locks `category` to one
 // value and never needs EWT/sharing (e.g. a "record my own expense" surface).
 
-import { batch, createEffect, createSignal, Show, For } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, Show, For } from "solid-js";
 import X from "../../icons/x";
 import Upload from "../../icons/upload";
 import FileIcon from "../../icons/file";
@@ -290,6 +290,11 @@ export interface TransactionFormProps {
   pendingFiles: PendingFile[];
   setPendingFiles: (v: PendingFile[]) => void;
   existingAttachments?: TransactionAttachment[];
+  /** Authed same-origin route for a saved file's bytes, for hosts whose files are
+   *  private. Without it the tile draws the stored `s3_link`. */
+  existingAttachmentRawHref?: (
+    attachment: TransactionAttachment
+  ) => string | undefined;
   onDeleteExistingAttachment?: (attachmentId: number) => Promise<void> | void;
   accounts: TransactionAccount[];
   orgMembers: TransactionOrgMember[];
@@ -986,13 +991,20 @@ export default function TransactionForm(props: TransactionFormProps) {
 
             <div class="flex gap-2 overflow-x-auto pt-3 pr-3 pb-2 items-start">
               <For each={props.existingAttachments ?? []}>
-                {(att) => (
-                  <ExistingAttachmentTile
-                    attachment={att}
-                    testId="transaction-form-existing-attachment"
-                    onDelete={props.onDeleteExistingAttachment}
-                  />
-                )}
+                {(att) => {
+                  // Memo: an unchanged route must not make the tile download again.
+                  const rawHref = createMemo(() =>
+                    props.existingAttachmentRawHref?.(att)
+                  );
+                  return (
+                    <ExistingAttachmentTile
+                      attachment={att}
+                      rawHref={rawHref()}
+                      testId="transaction-form-existing-attachment"
+                      onDelete={props.onDeleteExistingAttachment}
+                    />
+                  );
+                }}
               </For>
               <For each={props.pendingFiles}>
                 {(pf) => (
