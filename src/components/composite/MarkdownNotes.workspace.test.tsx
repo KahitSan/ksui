@@ -43,4 +43,18 @@ describe("MarkdownNotes mention card and workspaces", () => {
     await hover("Answer 1");
     await hover("Answer 2");
   });
+
+  it("drops an answer that arrives after a workspace switch", async () => {
+    configurePermissions(() => true);
+    let workspace = 3;
+    configureActiveWorkspace(() => workspace);
+    let reply!: (value: Response) => void;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((done) => (reply = done))));
+    render(() => <MarkdownNotes value="@[Sample](client:7)" />);
+    fireEvent.focus(screen.getByTestId("mention-chip"));
+    workspace = 4;
+    reply(answer("Client of 3"));
+    await new Promise((done) => setTimeout(done, 0));
+    expect(document.body.textContent).not.toContain("Client of 3");
+  });
 });

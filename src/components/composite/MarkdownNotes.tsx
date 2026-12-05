@@ -241,10 +241,15 @@ function MentionHoverCard(props: { clientId: number; name: string }): JSX.Elemen
     // Taken before the request, which carries the workspace of this moment.
     const key = mentionCacheKey(props.clientId);
     const cached = readMentionClientCache(key);
+    // A card that outlived a switch must not show what the old workspace answers.
+    const show = (value: MentionClientLite | null | undefined) => {
+      if (mentionCacheKey(props.clientId) === key) setData(value);
+    };
     if (cached) {
       setData(cached.value);
       return;
     }
+    show(undefined);
     setLoading(true);
     try {
       const res = await fetch(`/api/clients/${props.clientId}`, { credentials: "include" });
@@ -257,14 +262,14 @@ function MentionHoverCard(props: { clientId: number; name: string }): JSX.Elemen
           phone: c.phone ?? null,
         };
         writeMentionClientCache(key, lite);
-        setData(lite);
+        show(lite);
       } else {
         writeMentionClientCache(key, null);
-        setData(null);
+        show(null);
       }
     } catch {
       writeMentionClientCache(key, null);
-      setData(null);
+      show(null);
     } finally {
       setLoading(false);
     }
