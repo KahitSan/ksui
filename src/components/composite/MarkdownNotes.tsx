@@ -11,7 +11,7 @@
 
 import { For, Show, createMemo, createSignal, createUniqueId, onCleanup, type JSX } from "solid-js";
 import { highlightMatch } from "../../utils/highlight";
-import { canAccess } from "../../utils/integration";
+import { canAccess, getActiveWorkspaceId } from "../../utils/integration";
 
 const MENTION_RE = /@\[([^\]]+)\](?:\(client:(\d+)\))?/g;
 
@@ -197,27 +197,34 @@ interface MentionClientCacheEntry {
   ts: number;
 }
 const MENTION_CLIENT_CACHE_TTL_MS = 5 * 60 * 1000;
-const mentionClientCache = new Map<number, MentionClientCacheEntry>();
+const mentionClientCache = new Map<string, MentionClientCacheEntry>();
 
-function readMentionClientCache(id: number): MentionClientCacheEntry | undefined {
-  const entry = mentionClientCache.get(id);
+/** An id means another client in another workspace, so nothing is kept when the host names none. */
+function mentionCacheKey(id: number): string | null {
+  const workspace = getActiveWorkspaceId();
+  return workspace === null ? null : `${workspace}:${id}`;
+}
+
+function readMentionClientCache(key: string | null): MentionClientCacheEntry | undefined {
+  if (key === null) return undefined;
+  const entry = mentionClientCache.get(key);
   if (!entry) return undefined;
   if (Date.now() - entry.ts > MENTION_CLIENT_CACHE_TTL_MS) {
-    mentionClientCache.delete(id);
+    mentionClientCache.delete(key);
     return undefined;
   }
   return entry;
 }
 
-function writeMentionClientCache(id: number, value: MentionClientLite | null): void {
-  mentionClientCache.set(id, { value, ts: Date.now() });
+function writeMentionClientCache(key: string | null, value: MentionClientLite | null): void {
+  if (key !== null) mentionClientCache.set(key, { value, ts: Date.now() });
 }
 
 function MentionHoverCard(props: { clientId: number; name: string }): JSX.Element {
   const hoverCardId = createUniqueId();
   const [open, setOpen] = createSignal(false);
   const [data, setData] = createSignal<MentionClientLite | null | undefined>(
-    readMentionClientCache(props.clientId)?.value,
+    readMentionClientCache(mentionCacheKey(props.clientId))?.value,
   );
   const [loading, setLoading] = createSignal(false);
   let openTimer: ReturnType<typeof setTimeout> | undefined;
@@ -231,11 +238,18 @@ function MentionHoverCard(props: { clientId: number; name: string }): JSX.Elemen
   }
 
   async function ensureFetched() {
-    const cached = readMentionClientCache(props.clientId);
+    // Taken before the request, which carries the workspace of this moment.
+    const key = mentionCacheKey(props.clientId);
+    const cached = readMentionClientCache(key);
+    // A card that outlived a switch must not show what the old workspace answers.
+    const show = (value: MentionClientLite | null | undefined) => {
+      if (mentionCacheKey(props.clientId) === key) setData(value);
+    };
     if (cached) {
       setData(cached.value);
       return;
     }
+    show(undefined);
     setLoading(true);
     try {
       const res = await fetch(`/api/clients/${props.clientId}`, { credentials: "include" });
@@ -247,15 +261,15 @@ function MentionHoverCard(props: { clientId: number; name: string }): JSX.Elemen
           email: c.email ?? null,
           phone: c.phone ?? null,
         };
-        writeMentionClientCache(props.clientId, lite);
-        setData(lite);
+        writeMentionClientCache(key, lite);
+        show(lite);
       } else {
-        writeMentionClientCache(props.clientId, null);
-        setData(null);
+        writeMentionClientCache(key, null);
+        show(null);
       }
     } catch {
-      writeMentionClientCache(props.clientId, null);
-      setData(null);
+      writeMentionClientCache(key, null);
+      show(null);
     } finally {
       setLoading(false);
     }
