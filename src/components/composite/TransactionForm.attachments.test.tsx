@@ -103,11 +103,12 @@ describe("TransactionForm saved attachments", () => {
     fetchMock.mockReset();
     fetchMock.mockImplementation(async () => new Response("bytes", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
-    URL.createObjectURL = vi.fn(() => `blob:test/${++objectUrls}`);
-    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(URL, "createObjectURL").mockImplementation(() => `blob:test/${++objectUrls}`);
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
