@@ -1,14 +1,33 @@
 // Vendored into plugin remotes.
 // getUserMedia camera capture modal. Button is ksui's own base primitive.
 
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, onCleanup, onMount, Show, untrack } from "solid-js";
 import Button from "./Button";
 import Camera from "../../icons/camera";
 import X from "../../icons/x";
+import { useFocusTrap } from "../../utils/dom";
 
 interface Props {
   onCapture: (file: File) => void;
   onClose: () => void;
+}
+
+/** A key still held when the camera leaves must not act on the window behind it. */
+function swallowHeldKey() {
+  const onDown = (event: KeyboardEvent) => {
+    if (!event.repeat) return done();
+    if (event.key !== "Escape" && event.key !== "Enter") return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  const done = () => {
+    window.removeEventListener("keydown", onDown, true);
+    window.removeEventListener("keyup", done, true);
+    window.removeEventListener("blur", done);
+  };
+  window.addEventListener("keydown", onDown, true);
+  window.addEventListener("keyup", done, true);
+  window.addEventListener("blur", done);
 }
 
 export default function CameraCapture(props: Props) {
@@ -17,30 +36,83 @@ export default function CameraCapture(props: Props) {
   const [stream, setStream] = createSignal<MediaStream | null>(null);
   const [error, setError] = createSignal("");
   const [captured, setCaptured] = createSignal<string | null>(null);
+  let closeRef: HTMLButtonElement | undefined;
+  let dialogRef: HTMLDivElement | undefined;
+  let actionsRef: HTMLDivElement | undefined;
+  let untrap: (() => void) | undefined;
+  let left = false;
+  const opener = document.activeElement as HTMLElement | null;
+
+  /** Escape closes the camera only, not the window behind it. */
+  function onKeyDown(event: KeyboardEvent) {
+    const held = event.key === "Enter" && event.repeat;
+    if (event.key !== "Escape" && !held) return;
+    event.preventDefault();
+    event.stopPropagation();
+    // The focus moves to the next step's button, which a held Enter would press unseen.
+    if (!held) props.onClose();
+  }
+  // On the document: a press on the backdrop leaves the focus outside the dialog.
+  document.addEventListener("keydown", onKeyDown, true);
+
+  function showStream(video: HTMLVideoElement, s: MediaStream) {
+    video.srcObject = s;
+    void video.play()?.catch(() => {});
+  }
+
+  /** Retake builds a new video element, which needs the running stream again. */
+  function holdVideo(video: HTMLVideoElement) {
+    videoRef = video;
+    const s = untrack(stream);
+    if (s) showStream(video, s);
+  }
+
+  /** The pressed button leaves with its step, so the next step's last button takes the focus. */
+  function focusNext() {
+    queueMicrotask(() => {
+      const buttons = actionsRef?.querySelectorAll("button");
+      buttons?.[buttons.length - 1]?.focus();
+    });
+  }
 
   onMount(async () => {
+    untrap = useFocusTrap(dialogRef);
+    closeRef?.focus();
     stream()
       ?.getTracks()
       .forEach((t) => t.stop());
     try {
       const s = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } },
+        video: {
+          facingMode: "environment",
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+        },
         audio: false,
       });
+      // The permission question can outlast the window; the camera must not stay on.
+      if (left) return s.getTracks().forEach((t) => t.stop());
       setStream(s);
-      if (videoRef) {
-        videoRef.srcObject = s;
-        videoRef.play();
-      }
+      if (videoRef) showStream(videoRef, s);
     } catch {
-      setError("Could not access camera. Check permissions or try the Browse button instead.");
+      setError(
+        "Could not access camera. Check permissions or try the Browse button instead."
+      );
     }
   });
 
   onCleanup(() => {
+    left = true;
+    document.removeEventListener("keydown", onKeyDown, true);
+    swallowHeldKey();
+    untrap?.();
     stream()
       ?.getTracks()
       .forEach((t) => t.stop());
+    queueMicrotask(() => {
+      if (opener?.isConnected && document.activeElement === document.body)
+        opener.focus();
+    });
   });
 
   function takePhoto() {
@@ -51,6 +123,7 @@ export default function CameraCapture(props: Props) {
     if (!ctx) return;
     ctx.drawImage(videoRef, 0, 0);
     setCaptured(canvasRef.toDataURL("image/jpeg", 0.9));
+    focusNext();
   }
 
   function confirmCapture() {
@@ -59,22 +132,29 @@ export default function CameraCapture(props: Props) {
     canvasRef.toBlob(
       (blob) => {
         if (blob) {
-          const file = new File([blob], `capture-${Date.now()}.jpg`, { type: "image/jpeg" });
+          const file = new File([blob], `capture-${Date.now()}.jpg`, {
+            type: "image/jpeg",
+          });
           onCapture(file);
         }
       },
       "image/jpeg",
-      0.9,
+      0.9
     );
   }
 
   function retake() {
     setCaptured(null);
+    focusNext();
   }
 
   return (
     <div
+      ref={dialogRef}
       data-testid="camera-capture-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Camera"
       class="fixed inset-0 z-[60] flex items-center justify-center bg-[var(--ks-overlay,rgba(0,0,0,0.7))] backdrop-blur-sm p-4"
     >
       <div class="bg-[var(--ks-overlay-surface,#18181b)] rounded-xl border border-[var(--ks-border-strong,#3f3f46)] overflow-hidden max-w-lg w-full shadow-2xl">
@@ -86,6 +166,8 @@ export default function CameraCapture(props: Props) {
             <Camera size={16} /> Camera
           </span>
           <button
+            ref={closeRef}
+            type="button"
             onClick={() => props.onClose()}
             class="text-[var(--ks-fg-subtle,#71717a)] hover:text-[var(--ks-fg-muted,#a1a1aa)] cursor-pointer"
             aria-label="Close camera"
@@ -96,8 +178,15 @@ export default function CameraCapture(props: Props) {
 
         <Show when={error()}>
           <div class="p-6 text-center">
-            <p class="text-sm text-[var(--ks-danger-fg,#f87171)] mb-3">{error()}</p>
-            <Button intent="secondary" variant="ghost" onClick={() => props.onClose()}>
+            <p class="text-sm text-[var(--ks-danger-fg,#f87171)] mb-3">
+              {error()}
+            </p>
+            <Button
+              type="button"
+              intent="secondary"
+              variant="ghost"
+              onClick={() => props.onClose()}
+            >
               Close
             </Button>
           </div>
@@ -106,23 +195,43 @@ export default function CameraCapture(props: Props) {
         <Show when={!error()}>
           <div class="relative bg-[var(--ks-surface,#0f0f0f)] aspect-video">
             <Show when={!captured()}>
-              <video ref={videoRef} autoplay playsinline muted class="w-full h-full object-cover" />
+              <video
+                ref={holdVideo}
+                autoplay
+                playsinline
+                muted
+                class="w-full h-full object-cover"
+              />
             </Show>
             <Show when={captured()}>
-              <img src={captured()!} alt="Captured" class="w-full h-full object-cover" />
+              <img
+                src={captured()!}
+                alt="Captured"
+                class="w-full h-full object-cover"
+              />
             </Show>
             <canvas ref={canvasRef} class="hidden" />
           </div>
 
-          <div class="flex items-center justify-center gap-3 p-3">
+          <div ref={actionsRef} class="flex items-center justify-center gap-3 p-3">
             <Show
               when={!captured()}
               fallback={
                 <>
-                  <Button intent="secondary" variant="ghost" onClick={retake}>
+                  <Button
+                    type="button"
+                    intent="secondary"
+                    variant="ghost"
+                    onClick={retake}
+                  >
                     Retake
                   </Button>
-                  <Button intent="primary" variant="clip1" onClick={confirmCapture}>
+                  <Button
+                    type="button"
+                    intent="primary"
+                    variant="clip1"
+                    onClick={confirmCapture}
+                  >
                     Use Photo
                   </Button>
                 </>
