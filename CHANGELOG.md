@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.56.0
+
+### Minor Changes
+
+- 59c907b: DataTable takes an optional `filtersAlwaysVisible`. When set, the `filters` slot stays visible at every width instead of collapsing behind a Filter toggle on narrow screens, so active-filter pills never hide in a menu. Without the prop nothing changes.
+
 ## 0.55.2
 
 ### Patch Changes
