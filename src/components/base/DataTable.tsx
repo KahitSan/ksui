@@ -261,6 +261,9 @@ export interface DataTableProps<T extends DataTableRow> {
   /** No-results message (when search returns 0) */
   noResultsMessage?: string;
 
+  /** Replaces emptyMessage with custom content, e.g. a filtered empty state with an action */
+  emptyContent?: () => JSX.Element;
+
   /** Content rendered inside the card above the header bar (e.g. filter buttons) */
   filters?: JSX.Element;
 
@@ -837,7 +840,7 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
                 <td colSpan={columns().length} class="ksui-datatable-empty">
                   {searchTerm()
                     ? props.noResultsMessage || "No results found."
-                    : props.emptyMessage || "No data available."}
+                    : props.emptyContent?.() ?? (props.emptyMessage || "No data available.")}
                 </td>
               </tr>
             </Show>

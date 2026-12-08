@@ -78,3 +78,23 @@ describe("DataTable filtersAlwaysVisible", () => {
     expect(container.querySelector(".ksui-datatable-filters-open")?.textContent).toBe("Status: Paid");
   });
 });
+
+describe("DataTable emptyContent", () => {
+  it("renders the empty content slot instead of the empty message", async () => {
+    render(() => (
+      <DataTable
+        columns={COLUMNS}
+        data={[]}
+        emptyMessage="No data yet."
+        emptyContent={() => <button type="button">Clear filter</button>}
+      />
+    ));
+    expect(await screen.findByRole("button", { name: "Clear filter" })).toBeTruthy();
+    expect(screen.queryByText("No data yet.")).toBeNull();
+  });
+
+  it("keeps the empty message when no slot is given", async () => {
+    render(() => <DataTable columns={COLUMNS} data={[]} emptyMessage="No data yet." />);
+    expect(await screen.findByText("No data yet.")).toBeTruthy();
+  });
+});
