@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.57.0
+
+### Minor Changes
+
+- 23d2d1c: DataTable: add optional `emptyContent` render slot that replaces the empty message, for an empty state with an action.
+
 ## 0.56.0
 
 ### Minor Changes
