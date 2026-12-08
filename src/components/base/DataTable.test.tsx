@@ -59,3 +59,22 @@ describe("DataTable (client-side mode)", () => {
     expect(screen.queryByText("Gamma")).toBeNull();
   });
 });
+
+describe("DataTable filtersAlwaysVisible", () => {
+  const filters = () => <button type="button">Status: Paid</button>;
+
+  it("collapses filters behind a Filter toggle by default", () => {
+    const { container } = render(() => <DataTable columns={COLUMNS} data={DATA} filters={filters()} />);
+    expect(screen.getByRole("button", { name: "Filter" })).toBeTruthy();
+    expect(container.querySelector(".ksui-datatable-filters-open")).toBeNull();
+  });
+
+  it("renders filters once, outside any toggle, when always visible", () => {
+    const { container } = render(() => (
+      <DataTable columns={COLUMNS} data={DATA} filters={filters()} filtersAlwaysVisible />
+    ));
+    expect(screen.queryByRole("button", { name: "Filter" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Status: Paid" })).toHaveLength(1);
+    expect(container.querySelector(".ksui-datatable-filters-open")?.textContent).toBe("Status: Paid");
+  });
+});
