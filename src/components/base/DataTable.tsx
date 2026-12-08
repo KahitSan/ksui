@@ -109,7 +109,7 @@ const DATATABLE_CSS = `
 .ksui-datatable-filter-toggle{display:inline-flex;cursor:pointer;align-items:center;gap:0.5rem;border-radius:0.5rem;border:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));background:var(--ksui-dt-control-bg,var(--ks-input-bg,#18181b));padding:0.5rem 0.75rem;font-size:0.75rem;line-height:1rem;color:var(--ksui-dt-text,var(--ks-fg-muted,#a1a1aa));transition:color 0.15s ease;}
 .ksui-datatable-filter-toggle:hover{color:var(--ksui-dt-fg-strong,var(--ks-fg,#ffffff));}
 .ksui-datatable-filter-menu{position:absolute;left:0;top:100%;z-index:50;margin-top:0.5rem;border-radius:0.5rem;border:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));background:var(--ksui-dt-control-bg,var(--ks-input-bg,#18181b));padding:0.75rem;box-shadow:0 20px 25px -5px rgba(0,0,0,0.4),0 8px 10px -6px rgba(0,0,0,0.4);}
-.ksui-datatable-filter-count{display:inline-flex;min-width:1.125rem;align-items:center;justify-content:center;padding:0 0.3125rem;font-size:0.6875rem;line-height:1.125rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ksui-dt-accent,var(--ks-accent,#fbbf24));background:var(--ksui-dt-accent-bg,color-mix(in srgb, var(--ks-accent, #fbbf24) 20%, transparent));clip-path:polygon(3px 0,100% 0,100% calc(100% - 3px),calc(100% - 3px) 100%,0 100%,0 3px);}
+.ksui-datatable-filters-open{display:block;flex:1 1 0%;min-width:0;}
 .ksui-datatable-select{border-radius:0.375rem;border:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));background:var(--ksui-dt-control-bg,var(--ks-input-bg,#18181b));padding:0.5rem;font-size:0.75rem;line-height:1rem;color:var(--ksui-dt-text,var(--ks-fg-muted,#a1a1aa));}
 .ksui-datatable-search-wrap{position:relative;}
 .ksui-datatable-search-icon{position:absolute;left:0.75rem;top:50%;transform:translateY(-50%);color:var(--ksui-dt-muted,var(--ks-fg-subtle,#71717a));pointer-events:none;}
@@ -265,10 +265,11 @@ export interface DataTableProps<T extends DataTableRow> {
   filters?: JSX.Element;
 
   /**
-   * Number of active filters. On narrow screens the filters collapse behind a
-   * Filter toggle, so this count is shown on it to keep an applied filter visible.
+   * Keep `filters` visible at every width instead of collapsing them behind a
+   * Filter toggle on narrow screens. Use it when `filters` already holds its
+   * own trigger and active-filter pills, so they never hide in a menu.
    */
-  filterCount?: number;
+  filtersAlwaysVisible?: boolean;
 
   /** Column key containing date values. Enables a date input to filter by date. */
   dateField?: keyof T & string;
@@ -313,21 +314,13 @@ export interface DataTableProps<T extends DataTableRow> {
 }
 
 // Mobile filter dropdown -- collapses the filter slot into a toggle menu.
-const FilterDropdown: ParentComponent<{ count?: number }> = (props) => {
+const FilterDropdown: ParentComponent = (props) => {
   const [open, setOpen] = createSignal(false);
-  const active = () => (props.count ?? 0) > 0;
   return (
     <div class="ksui-datatable-filter-toggle-wrap">
-      <button
-        onClick={() => setOpen(!open())}
-        class="ksui-datatable-filter-toggle"
-        aria-label={active() ? `Filter, ${props.count} active` : undefined}
-      >
+      <button onClick={() => setOpen(!open())} class="ksui-datatable-filter-toggle">
         <Filter size={14} />
         Filter
-        <Show when={active()}>
-          <span class="ksui-datatable-filter-count" aria-hidden="true">{props.count}</span>
-        </Show>
       </button>
       <Show when={open()}>
         {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
@@ -734,10 +727,13 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
       <Show when={props.filters || searching() || paging()}>
         <div class="ksui-datatable-header">
           {/* Filters: inline on md+, dropdown on mobile */}
-          <Show when={props.filters}>
+          <Show when={props.filters && props.filtersAlwaysVisible}>
+            <div class="ksui-datatable-filters-open">{props.filters}</div>
+          </Show>
+          <Show when={props.filters && !props.filtersAlwaysVisible}>
             <div class="ksui-datatable-filters-inline">{props.filters}</div>
             <div class="ksui-datatable-filters-mobile">
-              <FilterDropdown count={props.filterCount}>{props.filters}</FilterDropdown>
+              <FilterDropdown>{props.filters}</FilterDropdown>
             </div>
           </Show>
           <Show when={!props.filters}>

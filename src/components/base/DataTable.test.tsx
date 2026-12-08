@@ -60,23 +60,21 @@ describe("DataTable (client-side mode)", () => {
   });
 });
 
-describe("DataTable filter count", () => {
-  const filters = () => <button type="button">Status</button>;
+describe("DataTable filtersAlwaysVisible", () => {
+  const filters = () => <button type="button">Status: Paid</button>;
 
-  it("keeps the plain Filter toggle when no count is given", () => {
-    render(() => <DataTable columns={COLUMNS} data={DATA} filters={filters()} />);
-    const toggle = screen.getByRole("button", { name: "Filter" });
-    expect(toggle.querySelector(".ksui-datatable-filter-count")).toBeNull();
+  it("collapses filters behind a Filter toggle by default", () => {
+    const { container } = render(() => <DataTable columns={COLUMNS} data={DATA} filters={filters()} />);
+    expect(screen.getByRole("button", { name: "Filter" })).toBeTruthy();
+    expect(container.querySelector(".ksui-datatable-filters-open")).toBeNull();
   });
 
-  it("shows the active filter count on the toggle", () => {
-    render(() => <DataTable columns={COLUMNS} data={DATA} filters={filters()} filterCount={2} />);
-    const toggle = screen.getByRole("button", { name: "Filter, 2 active" });
-    expect(toggle.querySelector(".ksui-datatable-filter-count")?.textContent).toBe("2");
-  });
-
-  it("hides the count when no filter is active", () => {
-    render(() => <DataTable columns={COLUMNS} data={DATA} filters={filters()} filterCount={0} />);
-    expect(screen.getByRole("button", { name: "Filter" }).querySelector(".ksui-datatable-filter-count")).toBeNull();
+  it("renders filters once, outside any toggle, when always visible", () => {
+    const { container } = render(() => (
+      <DataTable columns={COLUMNS} data={DATA} filters={filters()} filtersAlwaysVisible />
+    ));
+    expect(screen.queryByRole("button", { name: "Filter" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Status: Paid" })).toHaveLength(1);
+    expect(container.querySelector(".ksui-datatable-filters-open")?.textContent).toBe("Status: Paid");
   });
 });

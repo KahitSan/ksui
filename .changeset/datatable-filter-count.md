@@ -2,4 +2,4 @@
 "@kahitsan/ksui": minor
 ---
 
-DataTable takes an optional `filterCount`. On narrow screens, where filters collapse behind the Filter toggle, the toggle shows the count so an applied filter stays visible. Without the prop the toggle is unchanged.
+DataTable takes an optional `filtersAlwaysVisible`. When set, the `filters` slot stays visible at every width instead of collapsing behind a Filter toggle on narrow screens, so active-filter pills never hide in a menu. Without the prop nothing changes.
