@@ -59,3 +59,24 @@ describe("DataTable (client-side mode)", () => {
     expect(screen.queryByText("Gamma")).toBeNull();
   });
 });
+
+describe("DataTable filter count", () => {
+  const filters = () => <button type="button">Status</button>;
+
+  it("keeps the plain Filter toggle when no count is given", () => {
+    render(() => <DataTable columns={COLUMNS} data={DATA} filters={filters()} />);
+    const toggle = screen.getByRole("button", { name: "Filter" });
+    expect(toggle.querySelector(".ksui-datatable-filter-count")).toBeNull();
+  });
+
+  it("shows the active filter count on the toggle", () => {
+    render(() => <DataTable columns={COLUMNS} data={DATA} filters={filters()} filterCount={2} />);
+    const toggle = screen.getByRole("button", { name: "Filter, 2 active" });
+    expect(toggle.querySelector(".ksui-datatable-filter-count")?.textContent).toBe("2");
+  });
+
+  it("hides the count when no filter is active", () => {
+    render(() => <DataTable columns={COLUMNS} data={DATA} filters={filters()} filterCount={0} />);
+    expect(screen.getByRole("button", { name: "Filter" }).querySelector(".ksui-datatable-filter-count")).toBeNull();
+  });
+});
