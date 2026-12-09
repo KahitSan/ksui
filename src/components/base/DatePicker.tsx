@@ -163,6 +163,8 @@ export interface DateRangeValue {
 
 interface DatePickerSharedProps {
   placeholder?: string;
+  /** Show the year on the trigger for every date except Today, Tomorrow and Yesterday. */
+  alwaysShowYear?: boolean;
   withTime?: boolean;
   disabled?: boolean;
   /** Accessible purpose label for the trigger, for example "Paid date". */
@@ -660,21 +662,23 @@ export default function DatePicker(props: DatePickerProps) {
 
   // ── Display value ──────────────────────────────────────────────────────────
 
+  const formatTrigger = (value: string) => formatDateDisplay(value, { alwaysShowYear: props.alwaysShowYear });
+
   const displayValue = createMemo(() => {
     if (isRange()) {
       const r = rangeValue();
       if (!r.start && !r.end) return null;
       // Only one bound set ⇒ show just that date (no arrow). Both bounds set
       // and equal ⇒ single date. Otherwise ⇒ range.
-      if (r.start && !r.end) return formatDateDisplay(r.start);
-      if (!r.start && r.end) return formatDateDisplay(r.end);
-      const s = formatDateDisplay(r.start!);
-      const e = formatDateDisplay(r.end!);
+      if (r.start && !r.end) return formatTrigger(r.start);
+      if (!r.start && r.end) return formatTrigger(r.end);
+      const s = formatTrigger(r.start!);
+      const e = formatTrigger(r.end!);
       return r.start === r.end ? s : `${s} → ${e}`;
     }
     const v = singleValue();
     if (!v) return null;
-    let text = formatDateDisplay(v);
+    let text = formatTrigger(v);
     const t = time();
     if (t) text += ` ${formatTimeDisplay(t)}`;
     return text;

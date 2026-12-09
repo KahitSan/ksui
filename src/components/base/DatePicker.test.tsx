@@ -22,6 +22,51 @@ describe("DatePicker", () => {
     expect(screen.getByText("Jun 15")).toBeTruthy();
   });
 
+  describe("alwaysShowYear", () => {
+    const FIXED_NOW = new Date("2026-12-09T08:00:00");
+    const day = (offset: number) => {
+      const d = new Date(FIXED_NOW);
+      d.setDate(d.getDate() + offset);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+    const withFixedNow = (run: () => void) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(FIXED_NOW);
+      try { run(); } finally { vi.useRealTimers(); }
+    };
+
+    it("keeps the current-year date without a year by default", () => {
+      withFixedNow(() => {
+        render(() => <DatePicker value="2026-05-09" onChange={() => {}} />);
+        expect(screen.getByText("May 9")).toBeTruthy();
+      });
+    });
+
+    it("shows the year on a current-year date when asked", () => {
+      withFixedNow(() => {
+        render(() => <DatePicker value="2026-05-09" alwaysShowYear onChange={() => {}} />);
+        expect(screen.getByText("May 9, 2026")).toBeTruthy();
+      });
+    });
+
+    it("keeps Today, Tomorrow and Yesterday as words", () => {
+      withFixedNow(() => {
+        for (const [offset, word] of [[0, "Today"], [1, "Tomorrow"], [-1, "Yesterday"]] as const) {
+          const view = render(() => <DatePicker value={day(offset)} alwaysShowYear onChange={() => {}} />);
+          expect(screen.getByText(word)).toBeTruthy();
+          view.unmount();
+        }
+      });
+    });
+
+    it("shows the year on both ends of a range", () => {
+      withFixedNow(() => {
+        render(() => <DatePicker range value={{ start: "2026-05-01", end: "2026-05-09" }} alwaysShowYear onChange={() => {}} />);
+        expect(screen.getByText("May 1, 2026 → May 9, 2026")).toBeTruthy();
+      });
+    });
+  });
+
   it("opens calendar popover on trigger click", async () => {
     render(() => <DatePicker value={null} onChange={() => {}} />);
     const trigger = screen.getByText("Pick date");
