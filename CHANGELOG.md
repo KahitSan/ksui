@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.58.0
+
+### Minor Changes
+
+- 8f4a733: Add an opt-in `alwaysShowYear` prop to `DatePicker`. The date button then shows the year on every date except Today, Tomorrow and Yesterday. The default look does not change.
+
 ## 0.57.0
 
 ### Minor Changes
