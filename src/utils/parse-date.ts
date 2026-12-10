@@ -555,7 +555,8 @@ export function normalizeDate(dateStr: string): string {
   return dateStr;
 }
 
-export function formatDateDisplay(dateStr: string): string {
+/** `alwaysShowYear` keeps Today/Tomorrow/Yesterday but adds the year to every other date. */
+export function formatDateDisplay(dateStr: string, options: { alwaysShowYear?: boolean } = {}): string {
   const normalized = normalizeDate(dateStr);
   const d = new Date(normalized + "T00:00:00");
   if (isNaN(d.getTime())) return dateStr; // can't parse, return as-is
@@ -573,7 +574,7 @@ export function formatDateDisplay(dateStr: string): string {
   if (normalized === tomorrowStr) return "Tomorrow";
 
   const opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
-  if (d.getFullYear() !== now.getFullYear()) opts.year = "numeric";
+  if (options.alwaysShowYear || d.getFullYear() !== now.getFullYear()) opts.year = "numeric";
   return d.toLocaleDateString("en-US", opts);
 }
 
