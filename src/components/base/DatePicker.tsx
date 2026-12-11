@@ -171,6 +171,11 @@ interface DatePickerSharedProps {
   ariaLabel?: string;
   /** Override the trigger button class entirely (escape hatch for custom triggers). */
   triggerClass?: string;
+  /**
+   * Opt-in. While the calendar is open, Escape closes only the calendar and is
+   * consumed, so a native <dialog> around the picker stays open. Default off.
+   */
+  consumeEscape?: boolean;
 }
 
 interface DatePickerSingleProps extends DatePickerSharedProps {
@@ -632,6 +637,20 @@ export default function DatePicker(props: DatePickerProps) {
       setOpen(false);
     }
   }
+
+  // Capture phase: runs before the dialog's own Escape handling cancels it.
+  function handleEscapeCapture(e: KeyboardEvent) {
+    if (e.key !== "Escape" || !open()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    closePicker();
+  }
+
+  createEffect(() => {
+    if (!props.consumeEscape || !open()) return;
+    document.addEventListener("keydown", handleEscapeCapture, true);
+    onCleanup(() => document.removeEventListener("keydown", handleEscapeCapture, true));
+  });
 
   onMount(() => {
     document.addEventListener("mousedown", handleClickOutside);

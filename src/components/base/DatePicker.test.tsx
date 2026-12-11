@@ -192,4 +192,33 @@ describe("DatePicker", () => {
     await fireEvent.keyDown(grid, { key: "ArrowDown" });
     expect(document.activeElement).toBe(cells[8]);
   });
+
+  describe("consumeEscape", () => {
+    const pressEscape = () => {
+      const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+      document.body.dispatchEvent(event);
+      return event;
+    };
+
+    it("closes only the calendar and prevents the default dialog cancel", async () => {
+      render(() => <DatePicker consumeEscape ariaLabel="Due" value="2026-06-15" onChange={() => {}} />);
+      await fireEvent.click(screen.getByRole("button", { name: "Due" }));
+      expect(screen.getByText("Su")).toBeTruthy();
+      const event = pressEscape();
+      expect(event.defaultPrevented).toBe(true);
+      expect(screen.queryByText("Su")).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Due" }));
+    });
+
+    it("lets Escape through when the calendar is closed", async () => {
+      render(() => <DatePicker consumeEscape ariaLabel="Due" value="2026-06-15" onChange={() => {}} />);
+      expect(pressEscape().defaultPrevented).toBe(false);
+    });
+
+    it("keeps the old behavior by default", async () => {
+      render(() => <DatePicker ariaLabel="Due" value="2026-06-15" onChange={() => {}} />);
+      await fireEvent.click(screen.getByRole("button", { name: "Due" }));
+      expect(pressEscape().defaultPrevented).toBe(false);
+    });
+  });
 });
