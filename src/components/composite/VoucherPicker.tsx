@@ -9,6 +9,7 @@
 
 import { Modal } from "../base/Modal";
 import { highlightMatch } from "../../utils/highlight";
+import { todayDateStr } from "../../utils/parse-date";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, type JSX } from "solid-js";
 import Ticket from "../../icons/ticket";
 import X from "../../icons/x";
@@ -57,6 +58,9 @@ interface VoucherPickerProps {
   /** Apply a voucher the moment its row is tapped and drop the staged
    *  Apply/Cancel footer. Off by default (select, then confirm). */
   applyOnSelect?: boolean;
+  /** Optional IANA time zone (e.g. "Asia/Manila") used to compute today's calendar
+   *  date for voucher validity checks. Omit to preserve UTC date behavior. */
+  timeZone?: string;
 }
 
 function asNumber(v: string | number | null | undefined): number {
@@ -303,7 +307,8 @@ export default function VoucherPicker(props: VoucherPickerProps): JSX.Element {
     onCleanup(() => io.disconnect());
   });
 
-  const today = () => new Date().toISOString().slice(0, 10);
+  const today = () =>
+    props.timeZone ? todayDateStr(props.timeZone) : new Date().toISOString().slice(0, 10);
 
   const applicable = createMemo(() => {
     const today_ = today();

@@ -192,4 +192,87 @@ describe("DatePicker", () => {
     await fireEvent.keyDown(grid, { key: "ArrowDown" });
     expect(document.activeElement).toBe(cells[8]);
   });
+
+  describe("timeZone opt-in", () => {
+    // 2026-12-13 01:30 AM Asia/Manila == 2026-12-12 17:30 UTC
+    const EARLY_MANILA = new Date("2026-12-12T17:30:00.000Z");
+
+    it("uses the requested timeZone for trigger labels, quick options, today highlight, and typed input", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(EARLY_MANILA);
+      try {
+        const onChange = vi.fn();
+        render(() => (
+          <DatePicker
+            value="2026-12-13"
+            onChange={onChange}
+            timeZone="Asia/Manila"
+          />
+        ));
+
+        // 2026-12-13 is Today in Asia/Manila even when process TZ is UTC
+        const trigger = screen.getByText("Today");
+        expect(trigger).toBeTruthy();
+
+        await fireEvent.click(trigger);
+
+        // Calendar grid highlights day 13 as today (not day 12) when another date is selected
+        const otherView = render(() => (
+          <DatePicker value="2026-12-10" onChange={() => {}} timeZone="Asia/Manila" />
+        ));
+        await fireEvent.click(screen.getByText("Dec 10"));
+        const popovers = screen.getAllByTestId("datepicker-popover");
+        const todayCell = popovers[popovers.length - 1]!.querySelector(".ksui-datepicker-cell-today");
+        expect(todayCell?.textContent?.trim()).toBe("13");
+        otherView.unmount();
+
+        // Quick options emit Asia/Manila dates
+        const quickBtn = (name: string) =>
+          [...screen.getByTestId("datepicker-popover").querySelectorAll<HTMLButtonElement>(".ksui-datepicker-quick-btn")].find(
+            (b) => b.textContent?.trim() === name,
+          )!;
+
+        await fireEvent.click(quickBtn("Yesterday"));
+        expect(onChange).toHaveBeenLastCalledWith("2026-12-12");
+
+        await fireEvent.click(trigger);
+        await fireEvent.click(quickBtn("Today"));
+        expect(onChange).toHaveBeenLastCalledWith("2026-12-13");
+
+        await fireEvent.click(trigger);
+        await fireEvent.click(quickBtn("Last week"));
+        expect(onChange).toHaveBeenLastCalledWith("2026-12-06");
+
+        await fireEvent.click(trigger);
+        await fireEvent.click(quickBtn("Last month"));
+        expect(onChange).toHaveBeenLastCalledWith("2026-11-13");
+
+        // Typed natural-language "today" resolves in Asia/Manila
+        await fireEvent.click(trigger);
+        const input = screen
+          .getByTestId("datepicker-popover")
+          .querySelector<HTMLInputElement>("input.ksui-datepicker-input")!;
+        await fireEvent.input(input, { target: { value: "today" } });
+        await fireEvent.keyDown(input, { key: "Enter" });
+        expect(onChange).toHaveBeenLastCalledWith("2026-12-13");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("opens the default calendar month in the requested timeZone across month boundaries", async () => {
+      // 2026-12-01 01:30 AM Asia/Manila == 2026-11-30 17:30 UTC
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-11-30T17:30:00.000Z"));
+      try {
+        render(() => (
+          <DatePicker value={null} onChange={() => {}} timeZone="Asia/Manila" />
+        ));
+        await fireEvent.click(screen.getByText("Pick date"));
+        expect(screen.getByText("December 2026")).toBeTruthy();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
 });
