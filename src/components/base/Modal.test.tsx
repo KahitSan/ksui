@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@solidjs/testing-library";
 import { checkPattern } from "../../test/check-pattern";
-import Modal from "./Modal";
+import Modal, { ModalBody, ModalFooter } from "./Modal";
+import ModalHeader from "./ModalHeader";
 
 // Modal is the most critical shared widget — it wraps a native <dialog> with
 // focus trap, Escape handling, and backdrop-click dismissal. Every plugin's
@@ -142,6 +143,30 @@ describe("Modal", () => {
         <p>modal content</p>
       </Modal>
     ));
+    await checkPattern(container, "dialog");
+  });
+
+  it("renders ModalBody and ModalFooter with shared spacing classes and flush card option", async () => {
+    const { container } = render(() => (
+      <Modal onClose={() => {}} ariaLabel="Structured dialog" padding="none">
+        <ModalHeader title="Record payments" onClose={() => {}} />
+        <ModalBody data-testid="structured-body" class="space-y-4">
+          <p>Body content</p>
+        </ModalBody>
+        <ModalFooter data-testid="structured-footer">
+          <button type="button">Cancel</button>
+          <button type="button">Save</button>
+        </ModalFooter>
+      </Modal>
+    ));
+    const card = container.querySelector(".ksui-modal-card")!;
+    expect(card.classList.contains("ksui-modal-card--flush")).toBe(true);
+    const body = container.querySelector("[data-testid='structured-body']")!;
+    expect(body.classList.contains("ksui-modal-body")).toBe(true);
+    expect(body.classList.contains("space-y-4")).toBe(true);
+    const footer = container.querySelector("[data-testid='structured-footer']")!;
+    expect(footer.tagName).toBe("FOOTER");
+    expect(footer.classList.contains("ksui-modal-footer")).toBe(true);
     await checkPattern(container, "dialog");
   });
 });

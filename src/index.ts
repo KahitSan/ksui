@@ -80,7 +80,16 @@ export { default as EyebrowBadge, type EyebrowBadgeProps, type EyebrowTone, type
 
 // Self-contained modal dialog (promoted from the former host kit). Injects its
 // own CSS; no Tailwind / host-brand classes required.
-export { default as Modal, type ModalProps, type ModalSize, type ModalTone } from "./components/base/Modal";
+export {
+  default as Modal,
+  ModalBody,
+  ModalFooter,
+  type ModalProps,
+  type ModalBodyProps,
+  type ModalFooterProps,
+  type ModalSize,
+  type ModalTone,
+} from "./components/base/Modal";
 export { default as ModalHeader, type ModalHeaderProps } from "./components/base/ModalHeader";
 export {
   default as ActionMenu,

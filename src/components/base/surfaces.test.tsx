@@ -25,6 +25,15 @@ describe("surface defaults", () => {
     expect(css("ksui-modal-style")).toContain(
       ".ksui-modal-sheet-card.danger{border-color:var(--ksui-modal-border-danger,rgba(239,68,68,0.3));}",
     );
+    expect(css("ksui-modal-style")).toContain(
+      ".ksui-modal-card.ksui-modal-card--flush,.ksui-modal-card:has(.ksui-modal-body),.ksui-modal-card:has(.ksui-modal-footer){padding:0;overflow:hidden;}",
+    );
+    expect(css("ksui-modal-style")).toContain(
+      ".ksui-modal-body{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;padding:1rem;}",
+    );
+    expect(css("ksui-modal-style")).toContain(
+      ".ksui-modal-footer{display:flex;flex:none;align-items:center;justify-content:flex-end;gap:0.5rem;padding:0.75rem 1rem;border-top:1px solid var(--ksui-modal-footer-border,var(--ks-border,rgba(39,39,42,0.5)));}",
+    );
   });
 
   it("paints the data table card with the same flat color", () => {
