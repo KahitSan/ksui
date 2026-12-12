@@ -45,11 +45,14 @@ const STYLE_CSS = `
 .ksui-modal-sheet-overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;}
 @media (min-width:640px){.ksui-modal-sheet-overlay{align-items:center;padding:1rem;}}
 .ksui-modal-sheet-backdrop{position:absolute;inset:0;background:var(--ks-overlay, rgba(0,0,0,0.7));backdrop-filter:blur(6px);}
-.ksui-modal-card{position:relative;z-index:10;width:100%;background:var(--ksui-modal-bg,var(--ks-overlay-surface,#18181b));color:var(--ksui-modal-fg,inherit);border:1px solid var(--ksui-modal-border,var(--ks-border-strong,#3f3f46));border-radius:0.75rem;padding:1.5rem;box-shadow:0 25px 50px -12px rgba(0,0,0,0.6);max-height:90vh;overflow-x:hidden;overflow-y:auto;}
+.ksui-modal-card{position:relative;z-index:10;width:100%;display:flex;flex-direction:column;background:var(--ksui-modal-bg,var(--ks-overlay-surface,#18181b));color:var(--ksui-modal-fg,inherit);border:1px solid var(--ksui-modal-border,var(--ks-border-strong,#3f3f46));border-radius:0.75rem;padding:1rem;box-shadow:0 25px 50px -12px rgba(0,0,0,0.6);max-height:90vh;overflow-x:hidden;overflow-y:auto;}
 .ksui-modal-card.danger{border-color:var(--ksui-modal-border-danger,rgba(239,68,68,0.3));}
 .ksui-modal-sheet-card{position:relative;z-index:10;width:100%;background:var(--ksui-modal-bg,var(--ks-overlay-surface,#18181b));color:var(--ksui-modal-fg,inherit);border:1px solid var(--ksui-modal-border,var(--ks-border-strong,#3f3f46));box-shadow:0 25px 50px -12px rgba(0,0,0,0.6);max-height:92vh;overflow:hidden;overscroll-behavior:contain;}
 .ksui-modal-sheet-card.danger{border-color:var(--ksui-modal-border-danger,rgba(239,68,68,0.3));}
 @media (min-width:640px){.ksui-modal-sheet-card{width:auto;border-radius:0.75rem;max-height:88vh;}}
+.ksui-modal-card.ksui-modal-card--flush,.ksui-modal-card:has(.ksui-modal-body),.ksui-modal-card:has(.ksui-modal-footer){padding:0;overflow:hidden;}
+.ksui-modal-body{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;padding:1rem;}
+.ksui-modal-footer{display:flex;flex:none;align-items:center;justify-content:flex-end;gap:0.5rem;padding:0.75rem 1rem;border-top:1px solid var(--ksui-modal-footer-border,var(--ks-border,rgba(39,39,42,0.5)));}
 `;
 
 export interface ModalProps {
@@ -63,9 +66,47 @@ export interface ModalProps {
   size?: ModalSize;
   /** Border tint. "danger" for destructive confirms. Defaults to "default". */
   tone?: ModalTone;
+  /** Card padding mode. Defaults to "default" (1rem, automatically 0 when ModalBody/ModalFooter are used). */
+  padding?: "default" | "none";
   /** Optional accessible name for the dialog. */
   ariaLabel?: string;
   children: JSX.Element;
+}
+
+export interface ModalBodyProps {
+  children: JSX.Element;
+  class?: string;
+  "data-testid"?: string;
+}
+
+export function ModalBody(props: ModalBodyProps): JSX.Element {
+  injectCSS(STYLE_ID, STYLE_CSS);
+  return (
+    <div
+      data-testid={props["data-testid"]}
+      class={props.class ? `ksui-modal-body ${props.class}` : "ksui-modal-body"}
+    >
+      {props.children}
+    </div>
+  );
+}
+
+export interface ModalFooterProps {
+  children: JSX.Element;
+  class?: string;
+  "data-testid"?: string;
+}
+
+export function ModalFooter(props: ModalFooterProps): JSX.Element {
+  injectCSS(STYLE_ID, STYLE_CSS);
+  return (
+    <footer
+      data-testid={props["data-testid"]}
+      class={props.class ? `ksui-modal-footer ${props.class}` : "ksui-modal-footer"}
+    >
+      {props.children}
+    </footer>
+  );
 }
 
 type LocalProps = Omit<ModalProps, "variant">;
@@ -77,6 +118,7 @@ export function Modal(props: ModalProps): JSX.Element {
     "dismissable",
     "size",
     "tone",
+    "padding",
     "ariaLabel",
     "children",
   ]);
@@ -143,7 +185,7 @@ function DialogModal(local: LocalProps): JSX.Element {
           autoFocusOnMount(el);
           onCleanup(useFocusTrap(el));
         }}
-        class={`ksui-modal-card${local.tone === "danger" ? " danger" : ""}`}
+        class={`ksui-modal-card${local.tone === "danger" ? " danger" : ""}${local.padding === "none" ? " ksui-modal-card--flush" : ""}`}
         style={{ "max-width": SIZE_MAX_WIDTH[local.size ?? "lg"] }}
       >
         {/* Value is a closure over dialogEl, not its value at Provider-creation

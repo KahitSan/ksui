@@ -1,7 +1,7 @@
 /* @refresh reload */
 import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
-import Modal from "../src/components/base/Modal";
+import Modal, { ModalBody, ModalFooter } from "../src/components/base/Modal";
 import DatePicker from "../src/components/base/DatePicker";
 import {
   DataTable,
@@ -72,11 +72,15 @@ const DATA: Row[] = [
 
 function ModalSection() {
   const [open, setOpen] = createSignal(false);
+  const [structuredOpen, setStructuredOpen] = createSignal(false);
   return (
     <section data-testid="modal-section">
       <h2>Modal</h2>
       <button data-testid="modal-open" onClick={() => setOpen(true)}>
         Open Modal
+      </button>
+      <button data-testid="structured-modal-open" onClick={() => setStructuredOpen(true)}>
+        Open Structured Modal
       </button>
       {open() && (
         <Modal onClose={() => setOpen(false)}>
@@ -86,6 +90,20 @@ function ModalSection() {
               Close
             </button>
           </div>
+        </Modal>
+      )}
+      {structuredOpen() && (
+        <Modal onClose={() => setStructuredOpen(false)} ariaLabel="Structured dialog" size="sm">
+          <ModalHeader title="Structured dialog" onClose={() => setStructuredOpen(false)} />
+          <ModalBody data-testid="structured-modal-body">
+            {Array.from({ length: 40 }, (_, i) => (
+              <p style={{ margin: "0 0 12px" }}>Line {i + 1} of long scrollable modal content</p>
+            ))}
+          </ModalBody>
+          <ModalFooter data-testid="structured-modal-footer">
+            <button type="button" onClick={() => setStructuredOpen(false)}>Cancel</button>
+            <button type="button" onClick={() => setStructuredOpen(false)}>Confirm</button>
+          </ModalFooter>
         </Modal>
       )}
     </section>

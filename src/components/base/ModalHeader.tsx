@@ -4,8 +4,9 @@ import { injectCSS } from "../../utils/inject-css";
 
 const STYLE_ID = "ksui-modal-header-style";
 const STYLE_CSS = `
-.ksui-modal-header{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;margin-bottom:1rem;padding-bottom:.75rem;border-bottom:1px solid var(--ksui-modal-header-border,var(--ks-border,rgba(39,39,42,0.5)));}
-.ksui-modal-header__copy{min-width:0;}
+.ksui-modal-header{display:flex;flex:none;align-items:center;justify-content:space-between;gap:.75rem;margin:0;padding:.75rem 1rem;border-bottom:1px solid var(--ksui-modal-header-border,var(--ks-border,rgba(39,39,42,0.5)));}
+.ksui-modal-card:not(.ksui-modal-card--flush):not(:has(.ksui-modal-body)):not(:has(.ksui-modal-footer))>.ksui-modal-header:first-child{margin:-1rem -1rem 1rem;}
+.ksui-modal-header__copy{flex:1 1 auto;min-width:0;}
 .ksui-modal-header__title{margin:0;overflow:hidden;color:var(--ksui-modal-header-fg,var(--ks-fg,#ffffff));font-size:1.125rem;line-height:1.75rem;font-weight:600;text-overflow:ellipsis;white-space:nowrap;}
 .ksui-modal-header__subtitle{margin-top:.125rem;color:var(--ksui-modal-header-muted,var(--ks-fg-muted,#a1a1aa));font-size:.75rem;line-height:1rem;}
 .ksui-modal-header__close{display:inline-flex;width:2rem;height:2rem;flex:none;align-items:center;justify-content:center;border:0;border-radius:.375rem;background:transparent;color:var(--ksui-modal-header-muted,var(--ks-fg-muted,#a1a1aa));cursor:pointer;transition:background-color .15s ease,color .15s ease;}
