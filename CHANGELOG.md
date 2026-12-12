@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.59.0
+
+### Minor Changes
+
+- 52f25b0: Tighten default Modal and ModalHeader spacing, span header and footer dividers full width, and export ModalBody and ModalFooter layout slots.
+
 ## 0.58.1
 
 ### Patch Changes
