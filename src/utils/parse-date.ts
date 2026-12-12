@@ -202,11 +202,76 @@ function parseTime(input: string): { hours: number; minutes: number } | null {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+export interface ParseDateOptions {
+  /** Optional IANA time zone (e.g. "Asia/Manila"). Omit to use the runtime's local time zone. */
+  timeZone?: string;
+}
+
+export interface FormatDateDisplayOptions extends ParseDateOptions {
+  alwaysShowYear?: boolean;
+}
+
+export interface CalendarDateParts {
+  year: number;
+  month: number; // 0-indexed (0..11)
+  day: number;
+}
+
+/** Extract calendar year/month(0-indexed)/day in `timeZone`, or local TZ when omitted. */
+export function getCalendarDate(date: Date, timeZone?: string): CalendarDateParts {
+  if (!timeZone) {
+    return {
+      year: date.getFullYear(),
+      month: date.getMonth(),
+      day: date.getDate(),
+    };
+  }
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const year = Number(parts.find((p) => p.type === "year")?.value);
+  const month = Number(parts.find((p) => p.type === "month")?.value) - 1;
+  const day = Number(parts.find((p) => p.type === "day")?.value);
+  return { year, month, day };
+}
+
+function formatCalendarParts(year: number, month: number, day: number): string {
+  return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+function calendarDateToUtcDate(p: CalendarDateParts): Date {
+  return new Date(Date.UTC(p.year, p.month, p.day, 12));
+}
+
+function utcDateToStr(d: Date): string {
+  return formatCalendarParts(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+}
+
+/** Calendar "YYYY-MM-DD" for `ref` (default now) in `timeZone` (or local TZ when omitted). */
+export function todayDateStr(timeZone?: string, ref: Date = new Date()): string {
+  const p = getCalendarDate(ref, timeZone);
+  return formatCalendarParts(p.year, p.month, p.day);
+}
+
+/** Calendar "YYYY-MM-DD" offset by `days` (negative = past) in `timeZone` (or local TZ). */
+export function offsetDateStr(days: number, timeZone?: string, ref: Date = new Date()): string {
+  const d = calendarDateToUtcDate(getCalendarDate(ref, timeZone));
+  d.setUTCDate(d.getUTCDate() + days);
+  return utcDateToStr(d);
+}
+
+/** Calendar "YYYY-MM-DD" offset by `months` (negative = past) in `timeZone` (or local TZ). */
+export function offsetMonthDateStr(months: number, timeZone?: string, ref: Date = new Date()): string {
+  const d = calendarDateToUtcDate(getCalendarDate(ref, timeZone));
+  d.setUTCMonth(d.getUTCMonth() + months);
+  return utcDateToStr(d);
+}
+
 function toDateStr(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
+  return formatCalendarParts(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
 function toTimeStr(h: number, m: number): string {
@@ -214,36 +279,22 @@ function toTimeStr(h: number, m: number): string {
 }
 
 /**
- * Fuzzy match relative keywords. Returns a handler or null.
+ * Fuzzy match relative keywords. Returns a day offset (-1, 0, +1) or null.
  */
-function matchRelative(word: string): (() => Date) | null {
-  const candidates: [string[], () => Date][] = [
-    [["now", "today", "tdy"], () => new Date()],
-    [
-      ["yesterday", "yest", "yesterdy", "yestrday"],
-      () => {
-        const d = new Date();
-        d.setDate(d.getDate() - 1);
-        return d;
-      },
-    ],
-    [
-      ["tomorrow", "tmr", "tmrw", "tomorow", "tommorow", "tmrow"],
-      () => {
-        const d = new Date();
-        d.setDate(d.getDate() + 1);
-        return d;
-      },
-    ],
+function matchRelativeOffset(word: string): number | null {
+  const candidates: [string[], number][] = [
+    [["now", "today", "tdy"], 0],
+    [["yesterday", "yest", "yesterdy", "yestrday"], -1],
+    [["tomorrow", "tmr", "tmrw", "tomorow", "tommorow", "tmrow"], 1],
   ];
 
   const lower = word.toLowerCase();
 
-  for (const [aliases, fn] of candidates) {
+  for (const [aliases, offset] of candidates) {
     for (const alias of aliases) {
-      if (alias === lower) return fn;
+      if (alias === lower) return offset;
       // Fuzzy: allow 1-2 char edits for words 4+ chars
-      if (lower.length >= 4 && levenshtein(lower, alias) <= 2) return fn;
+      if (lower.length >= 4 && levenshtein(lower, alias) <= 2) return offset;
     }
   }
 
@@ -252,18 +303,18 @@ function matchRelative(word: string): (() => Date) | null {
 
 // ── Main parser ──────────────────────────────────────────────────────────────
 
-function relativeWeekday(now: Date, direction: number, wd: number): Date {
-  const d = new Date(now);
-  const currentDay = d.getDay();
+function relativeWeekday(nowParts: CalendarDateParts, direction: number, wd: number): Date {
+  const d = calendarDateToUtcDate(nowParts);
+  const currentDay = d.getUTCDay();
   let diff: number;
   if (direction === -1) {
     diff = currentDay - wd;
     if (diff <= 0) diff += 7;
-    d.setDate(d.getDate() - diff);
+    d.setUTCDate(d.getUTCDate() - diff);
   } else {
     diff = wd - currentDay;
     if (diff <= 0) diff += 7;
-    d.setDate(d.getDate() + diff);
+    d.setUTCDate(d.getUTCDate() + diff);
   }
   return d;
 }
@@ -273,7 +324,7 @@ function relativeWeekday(now: Date, direction: number, wd: number): Date {
  * Returns a ParsedDate when tokens[0] is "last"/"next" and a subject resolves,
  * otherwise null (caller falls through to other patterns).
  */
-function parseRelativeDirection(tokens: string[], now: Date): ParsedDate | null {
+function parseRelativeDirection(tokens: string[], nowParts: CalendarDateParts): ParsedDate | null {
   const direction = tokens[0] === "last" ? -1 : 1;
   const subject = tokens.slice(1).join(" ");
 
@@ -281,25 +332,25 @@ function parseRelativeDirection(tokens: string[], now: Date): ParsedDate | null 
   let label = "";
 
   if (subject === "week") {
-    const d = new Date(now);
-    d.setDate(d.getDate() + direction * 7);
+    const d = calendarDateToUtcDate(nowParts);
+    d.setUTCDate(d.getUTCDate() + direction * 7);
     datePart = d;
     label = `${tokens[0]} week`;
   } else if (subject === "month") {
-    const d = new Date(now);
-    d.setMonth(d.getMonth() + direction);
+    const d = calendarDateToUtcDate(nowParts);
+    d.setUTCMonth(d.getUTCMonth() + direction);
     datePart = d;
     label = `${tokens[0]} month`;
   } else if (subject === "year") {
-    const d = new Date(now);
-    d.setFullYear(d.getFullYear() + direction);
+    const d = calendarDateToUtcDate(nowParts);
+    d.setUTCFullYear(d.getUTCFullYear() + direction);
     datePart = d;
     label = `${tokens[0]} year`;
   } else {
     // "last friday", "next monday"
     const wd = matchWeekday(subject);
     if (wd !== null) {
-      datePart = relativeWeekday(now, direction, wd);
+      datePart = relativeWeekday(nowParts, direction, wd);
       label = `${tokens[0]} ${WEEKDAYS[wd]}`;
     }
   }
@@ -313,7 +364,7 @@ function parseRelativeDirection(tokens: string[], now: Date): ParsedDate | null 
     timePart = parseTime(timeCandidate);
   }
 
-  const result: ParsedDate = { date: toDateStr(datePart), label };
+  const result: ParsedDate = { date: utcDateToStr(datePart), label };
   if (timePart) result.time = toTimeStr(timePart.hours, timePart.minutes);
   return result;
 }
@@ -364,7 +415,7 @@ function parseTrailingYearTime(
  * Returns a ParsedDate when tokens[0] matches a month and the day is valid,
  * otherwise null.
  */
-function parseMonthDay(tokens: string[], now: Date): ParsedDate | null {
+function parseMonthDay(tokens: string[], nowParts: CalendarDateParts): ParsedDate | null {
   const monthIdx = matchMonth(tokens[0]);
   if (monthIdx === null) return null;
 
@@ -384,17 +435,16 @@ function parseMonthDay(tokens: string[], now: Date): ParsedDate | null {
   if (day === 0) day = 1;
 
   // Parse optional year or time
-  const { year, timePart } = parseTrailingYearTime(tokens, tokenIdx, now.getFullYear());
+  const { year, timePart } = parseTrailingYearTime(tokens, tokenIdx, nowParts.year);
 
   // Validate day
-  const maxDay = new Date(year, monthIdx + 1, 0).getDate();
+  const maxDay = new Date(Date.UTC(year, monthIdx + 1, 0)).getUTCDate();
   if (day < 1 || day > maxDay) return null;
 
-  const datePart = new Date(year, monthIdx, day);
-  const yearSuffix = year !== now.getFullYear() ? `, ${year}` : "";
+  const yearSuffix = year !== nowParts.year ? `, ${year}` : "";
   const label = `${MONTHS[monthIdx].slice(0, 3)} ${day}${yearSuffix}`;
 
-  const result: ParsedDate = { date: toDateStr(datePart), label };
+  const result: ParsedDate = { date: formatCalendarParts(year, monthIdx, day), label };
   if (timePart) result.time = toTimeStr(timePart.hours, timePart.minutes);
   return result;
 }
@@ -403,7 +453,7 @@ function parseMonthDay(tokens: string[], now: Date): ParsedDate | null {
  * Handle "day month [year] [time]" pattern ("3 dec", "15 january").
  * Returns a ParsedDate when tokens[0] is a day and tokens[1] a month, else null.
  */
-function parseDayMonth(tokens: string[], now: Date): ParsedDate | null {
+function parseDayMonth(tokens: string[], nowParts: CalendarDateParts): ParsedDate | null {
   const dayMatch = tokens[0].match(/^(\d{1,2})(st|nd|rd|th)?$/);
   if (!dayMatch) return null;
 
@@ -411,29 +461,34 @@ function parseDayMonth(tokens: string[], now: Date): ParsedDate | null {
   if (mIdx === null) return null;
 
   const day = parseInt(dayMatch[1], 10);
-  const { year, timePart } = parseTrailingYearTime(tokens, 2, now.getFullYear());
+  const { year, timePart } = parseTrailingYearTime(tokens, 2, nowParts.year);
 
-  const maxDay = new Date(year, mIdx + 1, 0).getDate();
+  const maxDay = new Date(Date.UTC(year, mIdx + 1, 0)).getUTCDate();
   if (day < 1 || day > maxDay) return null;
 
-  const datePart = new Date(year, mIdx, day);
-  const yearSuffix = year !== now.getFullYear() ? `, ${year}` : "";
+  const yearSuffix = year !== nowParts.year ? `, ${year}` : "";
   const label = `${MONTHS[mIdx].slice(0, 3)} ${day}${yearSuffix}`;
-  const result: ParsedDate = { date: toDateStr(datePart), label };
+  const result: ParsedDate = { date: formatCalendarParts(year, mIdx, day), label };
   if (timePart) result.time = toTimeStr(timePart.hours, timePart.minutes);
   return result;
 }
 
-export function parseDateInput(input: string, ref?: Date): ParsedDate | null {
+export function parseDateInput(
+  input: string,
+  ref?: Date,
+  options: ParseDateOptions = {},
+): ParsedDate | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
 
   const now = ref ?? new Date();
+  const nowParts = getCalendarDate(now, options.timeZone);
 
   // Try ISO date first: YYYY-MM-DD
   if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-    const d = new Date(trimmed + "T00:00:00");
-    if (!isNaN(d.getTime())) return { date: trimmed, label: formatLabel(d) };
+    const [y, m, day] = trimmed.split("-").map(Number);
+    const d = new Date(Date.UTC(y, m - 1, day, 12));
+    if (!isNaN(d.getTime())) return { date: trimmed, label: formatLabelUtc(d) };
   }
 
   // Split into tokens, separating time-like tokens
@@ -447,31 +502,31 @@ export function parseDateInput(input: string, ref?: Date): ParsedDate | null {
 
   // Check "last X" / "next X" patterns
   if (tokens.length >= 2 && (tokens[0] === "last" || tokens[0] === "next")) {
-    const relResult = parseRelativeDirection(tokens, now);
+    const relResult = parseRelativeDirection(tokens, nowParts);
     if (relResult) return relResult;
   }
 
   // ── Single token: "now", "today", "yesterday", "tomorrow" ──
-  const relSingle = parseRelativeSingle(tokens);
+  const relSingle = parseRelativeSingle(tokens, nowParts);
   if (relSingle) return relSingle;
 
   // ── Month + day [+ year] [+ time] pattern ──
   // "dec 3", "december 3", "decem 3", "dec 3 2025", "dec 3 7pm"
-  const monthDayResult = parseMonthDay(tokens, now);
+  const monthDayResult = parseMonthDay(tokens, nowParts);
   if (monthDayResult) return monthDayResult;
 
   // ── "day month" pattern (e.g. "3 dec", "15 january") ──
   if (tokens.length >= 2) {
-    const dayMonthResult = parseDayMonth(tokens, now);
+    const dayMonthResult = parseDayMonth(tokens, nowParts);
     if (dayMonthResult) return dayMonthResult;
   }
 
   // ── MM/DD or MM/DD/YYYY ──
-  const slashResult = parseSlashDate(trimmed, now);
+  const slashResult = parseSlashDate(trimmed, nowParts);
   if (slashResult) return slashResult;
 
   // ── Weekday-only: "friday", "monday" → next occurrence ──
-  return parseWeekdayOnly(tokens, now);
+  return parseWeekdayOnly(tokens, nowParts);
 }
 
 /**
@@ -479,15 +534,16 @@ export function parseDateInput(input: string, ref?: Date): ParsedDate | null {
  * optionally followed by a time token. Returns null when tokens[0] is not a
  * relative keyword (or there are too many tokens).
  */
-function parseRelativeSingle(tokens: string[]): ParsedDate | null {
-  const relFn = matchRelative(tokens[0]);
-  if (!relFn || tokens.length > 2) return null;
+function parseRelativeSingle(tokens: string[], nowParts: CalendarDateParts): ParsedDate | null {
+  const offset = matchRelativeOffset(tokens[0]);
+  if (offset === null || tokens.length > 2) return null;
 
-  const datePart = relFn();
+  const d = calendarDateToUtcDate(nowParts);
+  if (offset !== 0) d.setUTCDate(d.getUTCDate() + offset);
   const label = tokens[0];
   const timePart = tokens[1] ? parseTime(tokens[1]) : null;
 
-  const result: ParsedDate = { date: toDateStr(datePart), label };
+  const result: ParsedDate = { date: utcDateToStr(d), label };
   if (timePart) result.time = toTimeStr(timePart.hours, timePart.minutes);
   return result;
 }
@@ -496,47 +552,61 @@ function parseRelativeSingle(tokens: string[]): ParsedDate | null {
  * Handle "MM/DD" or "MM/DD/YYYY" (also "." / "-" separators). Returns null when
  * the input doesn't match or the parsed date is out of range.
  */
-function parseSlashDate(trimmed: string, now: Date): ParsedDate | null {
+function parseSlashDate(trimmed: string, nowParts: CalendarDateParts): ParsedDate | null {
   const slashMatch = trimmed.match(/^(\d{1,2})[/\-.](\d{1,2})(?:[/\-.](\d{2,4}))?$/);
   if (!slashMatch) return null;
 
   const m = parseInt(slashMatch[1], 10) - 1;
   const d = parseInt(slashMatch[2], 10);
-  let y = slashMatch[3] ? parseInt(slashMatch[3], 10) : now.getFullYear();
+  let y = slashMatch[3] ? parseInt(slashMatch[3], 10) : nowParts.year;
   if (y < 100) y += 2000;
-  if (m < 0 || m >= 12 || d < 1 || d > new Date(y, m + 1, 0).getDate()) return null;
+  if (m < 0 || m >= 12 || d < 1 || d > new Date(Date.UTC(y, m + 1, 0)).getUTCDate()) return null;
 
-  const datePart = new Date(y, m, d);
-  const yearSuffix = y !== now.getFullYear() ? `, ${y}` : "";
+  const yearSuffix = y !== nowParts.year ? `, ${y}` : "";
   const label = `${MONTHS[m].slice(0, 3)} ${d}${yearSuffix}`;
-  return { date: toDateStr(datePart), label };
+  return { date: formatCalendarParts(y, m, d), label };
 }
 
 /**
  * Handle a bare weekday ("friday", "monday") → its next occurrence, optionally
  * followed by a time token. Returns null when tokens[0] is not a weekday.
  */
-function parseWeekdayOnly(tokens: string[], now: Date): ParsedDate | null {
+function parseWeekdayOnly(tokens: string[], nowParts: CalendarDateParts): ParsedDate | null {
   const wd = matchWeekday(tokens[0]);
   if (wd === null || tokens.length > 2) return null;
 
-  const d = new Date(now);
-  const currentDay = d.getDay();
+  const d = calendarDateToUtcDate(nowParts);
+  const currentDay = d.getUTCDay();
   let diff = wd - currentDay;
   if (diff <= 0) diff += 7;
-  d.setDate(d.getDate() + diff);
+  d.setUTCDate(d.getUTCDate() + diff);
   const label = WEEKDAYS[wd];
   const timePart = tokens[1] ? parseTime(tokens[1]) : null;
 
-  const result: ParsedDate = { date: toDateStr(d), label };
+  const result: ParsedDate = { date: utcDateToStr(d), label };
   if (timePart) result.time = toTimeStr(timePart.hours, timePart.minutes);
   return result;
 }
 
 // ── Format helpers ───────────────────────────────────────────────────────────
 
-function formatLabel(d: Date): string {
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+function formatLabelUtc(d: Date): string {
+  return d.toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function parseNormalizedUtcNoon(normalized: string): { year: number; date: Date } | null {
+  const m = normalized.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]) - 1;
+  const day = Number(m[3]);
+  const date = new Date(Date.UTC(year, month, day, 12));
+  return isNaN(date.getTime()) ? null : { year, date };
 }
 
 /**
@@ -556,34 +626,43 @@ export function normalizeDate(dateStr: string): string {
 }
 
 /** `alwaysShowYear` keeps Today/Tomorrow/Yesterday but adds the year to every other date. */
-export function formatDateDisplay(dateStr: string, options: { alwaysShowYear?: boolean } = {}): string {
+export function formatDateDisplay(
+  dateStr: string,
+  options: FormatDateDisplayOptions = {},
+): string {
   const normalized = normalizeDate(dateStr);
-  const d = new Date(normalized + "T00:00:00");
-  if (isNaN(d.getTime())) return dateStr; // can't parse, return as-is
+  const parsed = parseNormalizedUtcNoon(normalized);
+  if (!parsed) return dateStr; // can't parse, return as-is
   const now = new Date();
-  const today = toDateStr(now);
-  const yesterday = new Date(now);
-  yesterday.setDate(yesterday.getDate() - 1);
-  const yesterdayStr = toDateStr(yesterday);
-  const tomorrow = new Date(now);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const tomorrowStr = toDateStr(tomorrow);
+  const nowParts = getCalendarDate(now, options.timeZone);
+  const today = formatCalendarParts(nowParts.year, nowParts.month, nowParts.day);
+  const yesterdayStr = offsetDateStr(-1, options.timeZone, now);
+  const tomorrowStr = offsetDateStr(1, options.timeZone, now);
 
   if (normalized === today) return "Today";
   if (normalized === yesterdayStr) return "Yesterday";
   if (normalized === tomorrowStr) return "Tomorrow";
 
-  const opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
-  if (options.alwaysShowYear || d.getFullYear() !== now.getFullYear()) opts.year = "numeric";
-  return d.toLocaleDateString("en-US", opts);
+  const opts: Intl.DateTimeFormatOptions = {
+    timeZone: "UTC",
+    month: "short",
+    day: "numeric",
+  };
+  if (options.alwaysShowYear || parsed.year !== nowParts.year) opts.year = "numeric";
+  return parsed.date.toLocaleDateString("en-US", opts);
 }
 
 /** Full date with year for the editable input: "Apr 12, 2026" */
 export function formatDateEditable(dateStr: string): string {
   const normalized = normalizeDate(dateStr);
-  const d = new Date(normalized + "T00:00:00");
-  if (isNaN(d.getTime())) return dateStr;
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const parsed = parseNormalizedUtcNoon(normalized);
+  if (!parsed) return dateStr;
+  return parsed.date.toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
 export function formatTimeDisplay(time: string): string {

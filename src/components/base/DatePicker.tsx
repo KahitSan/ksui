@@ -35,11 +35,11 @@ import ChevronRight from "../../icons/chevron-right";
 import Clock from "../../icons/clock";
 import X from "../../icons/x";
 import {
-  parseDateInput,
-  formatDateDisplay,
-  formatDateEditable,
-  formatTimeDisplay,
-  normalizeDate,
+  parseDateInput, formatDateDisplay,
+  formatDateEditable, formatTimeDisplay,
+  normalizeDate, getCalendarDate,
+  todayDateStr, offsetDateStr,
+  offsetMonthDateStr,
   type ParsedDate,
 } from "../../utils/parse-date";
 import { injectCSS } from "../../utils/inject-css";
@@ -165,6 +165,8 @@ interface DatePickerSharedProps {
   placeholder?: string;
   /** Show the year on the trigger for every date except Today, Tomorrow and Yesterday. */
   alwaysShowYear?: boolean;
+  /** Optional IANA time zone (e.g. "Asia/Manila") for today, quick options, parsing, and labels. */
+  timeZone?: string;
   withTime?: boolean;
   disabled?: boolean;
   /** Accessible purpose label for the trigger, for example "Paid date". */
@@ -193,60 +195,34 @@ function toDateStr(y: number, m: number, d: number): string {
   return `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
-function todayStr(): string {
-  const d = new Date();
-  return toDateStr(d.getFullYear(), d.getMonth(), d.getDate());
-}
-
-function offsetTodayStr(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  return toDateStr(d.getFullYear(), d.getMonth(), d.getDate());
-}
-
-function offsetTodayMonthStr(months: number): string {
-  const d = new Date();
-  d.setMonth(d.getMonth() - months);
-  return toDateStr(d.getFullYear(), d.getMonth(), d.getDate());
-}
-
 interface SingleQuickOption {
   label: string;
-  getDate: () => string;
+  getDate: (tz?: string) => string;
 }
 
 interface RangeQuickOption {
   label: string;
-  getRange: () => DateRangeValue;
+  getRange: (tz?: string) => DateRangeValue;
 }
 
 const QUICK_OPTIONS_SINGLE: SingleQuickOption[] = [
-  { label: "Today", getDate: () => todayStr() },
-  { label: "Yesterday", getDate: () => offsetTodayStr(1) },
-  { label: "Last week", getDate: () => offsetTodayStr(7) },
-  { label: "Last month", getDate: () => offsetTodayMonthStr(1) },
+  { label: "Today", getDate: (tz) => todayDateStr(tz) },
+  { label: "Yesterday", getDate: (tz) => offsetDateStr(-1, tz) },
+  { label: "Last week", getDate: (tz) => offsetDateStr(-7, tz) },
+  { label: "Last month", getDate: (tz) => offsetMonthDateStr(-1, tz) },
 ];
 
 const QUICK_OPTIONS_RANGE: RangeQuickOption[] = [
-  {
-    label: "Today",
-    getRange: () => ({ start: todayStr(), end: todayStr() }),
-  },
+  { label: "Today", getRange: (tz) => ({ start: todayDateStr(tz), end: todayDateStr(tz) }) },
   {
     label: "Yesterday",
-    getRange: () => {
-      const y = offsetTodayStr(1);
+    getRange: (tz) => {
+      const y = offsetDateStr(-1, tz);
       return { start: y, end: y };
     },
   },
-  {
-    label: "Last week",
-    getRange: () => ({ start: offsetTodayStr(6), end: todayStr() }),
-  },
-  {
-    label: "Last month",
-    getRange: () => ({ start: offsetTodayMonthStr(1), end: todayStr() }),
-  },
+  { label: "Last week", getRange: (tz) => ({ start: offsetDateStr(-6, tz), end: todayDateStr(tz) }) },
+  { label: "Last month", getRange: (tz) => ({ start: offsetMonthDateStr(-1, tz), end: todayDateStr(tz) }) },
 ];
 
 // ---------------------------------------------------------------------------
@@ -292,9 +268,9 @@ export default function DatePicker(props: DatePickerProps) {
   // coordinates when the trigger sits near the right edge of the viewport.
   const popoverPxWidth = (): number => (isRangeActive() ? 360 : 320);
 
-  const today = new Date();
-  const [viewYear, setViewYear] = createSignal(today.getFullYear());
-  const [viewMonth, setViewMonth] = createSignal(today.getMonth());
+  const initialToday = getCalendarDate(new Date(), props.timeZone);
+  const [viewYear, setViewYear] = createSignal(initialToday.year);
+  const [viewMonth, setViewMonth] = createSignal(initialToday.month);
 
   let inputRef: HTMLInputElement | undefined;
   let endInputRef: HTMLInputElement | undefined;
@@ -307,7 +283,7 @@ export default function DatePicker(props: DatePickerProps) {
   let popoverPanelRef: HTMLDivElement | undefined;
   let triggerRef: HTMLButtonElement | undefined;
 
-  const todayStrConst = todayStr();
+  const todayStrNow = () => todayDateStr(props.timeZone);
 
   const normalizedSingle = createMemo(() => {
     const v = singleValue();
@@ -325,16 +301,16 @@ export default function DatePicker(props: DatePickerProps) {
   // ── Calendar grid ──────────────────────────────────────────────────────────
 
   const monthLabel = createMemo(() => {
-    const d = new Date(viewYear(), viewMonth(), 1);
-    return d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    const d = new Date(Date.UTC(viewYear(), viewMonth(), 1, 12));
+    return d.toLocaleDateString("en-US", { timeZone: "UTC", month: "long", year: "numeric" });
   });
 
   const calendarDays = createMemo(() => {
     const y = viewYear();
     const m = viewMonth();
-    const firstDay = new Date(y, m, 1).getDay();
-    const daysInMonth = new Date(y, m + 1, 0).getDate();
-    const daysInPrev = new Date(y, m, 0).getDate();
+    const firstDay = new Date(Date.UTC(y, m, 1)).getUTCDay();
+    const daysInMonth = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    const daysInPrev = new Date(Date.UTC(y, m, 0)).getUTCDate();
 
     const cells: { day: number; dateStr: string; current: boolean }[] = [];
 
@@ -482,13 +458,14 @@ export default function DatePicker(props: DatePickerProps) {
 
   function setViewToAnchor() {
     const anchor = isRange() ? (normalizedStart() ?? normalizedEnd()) : normalizedSingle();
-    if (anchor) {
-      const d = new Date(anchor + "T00:00:00");
-      setViewYear(d.getFullYear());
-      setViewMonth(d.getMonth());
+    const m = anchor?.match(/^(\d{4})-(\d{2})-\d{2}$/);
+    if (m) {
+      setViewYear(Number(m[1]));
+      setViewMonth(Number(m[2]) - 1);
     } else {
-      setViewYear(today.getFullYear());
-      setViewMonth(today.getMonth());
+      const nowParts = getCalendarDate(new Date(), props.timeZone);
+      setViewYear(nowParts.year);
+      setViewMonth(nowParts.month);
     }
   }
 
@@ -557,13 +534,13 @@ export default function DatePicker(props: DatePickerProps) {
     else setEndInputValue(val);
     setActiveField(field);
 
-    const parsed = parseDateInput(val);
+    const parsed = parseDateInput(val, undefined, { timeZone: props.timeZone });
     setPreview(parsed);
 
-    if (parsed) {
-      const d = new Date(parsed.date + "T00:00:00");
-      setViewYear(d.getFullYear());
-      setViewMonth(d.getMonth());
+    const m = parsed?.date.match(/^(\d{4})-(\d{2})-\d{2}$/);
+    if (m) {
+      setViewYear(Number(m[1]));
+      setViewMonth(Number(m[2]) - 1);
     }
   }
 
@@ -597,7 +574,7 @@ export default function DatePicker(props: DatePickerProps) {
       setTimeValid(true);
       return;
     }
-    const parsed = parseDateInput(`today ${val}`);
+    const parsed = parseDateInput(`today ${val}`, undefined, { timeZone: props.timeZone });
     if (parsed?.time) {
       setTime(parsed.time);
       setTimeValid(true);
@@ -662,7 +639,8 @@ export default function DatePicker(props: DatePickerProps) {
 
   // ── Display value ──────────────────────────────────────────────────────────
 
-  const formatTrigger = (value: string) => formatDateDisplay(value, { alwaysShowYear: props.alwaysShowYear });
+  const formatTrigger = (value: string) =>
+    formatDateDisplay(value, { alwaysShowYear: props.alwaysShowYear, timeZone: props.timeZone });
   const displayValue = createMemo(() => {
     if (isRange()) {
       const r = rangeValue();
@@ -840,7 +818,7 @@ export default function DatePicker(props: DatePickerProps) {
               <Show when={preview()}>
                 <div class="ksui-datepicker-preview">
                   <span class="ksui-datepicker-preview-chip">
-                    {formatDateDisplay(preview()!.date)}
+                    {formatDateDisplay(preview()!.date, { timeZone: props.timeZone })}
                     {preview()!.time && ` at ${formatTimeDisplay(preview()!.time!)}`}
                   </span>
                   <span class="ksui-datepicker-preview-hint">Press Enter to select</span>
@@ -858,9 +836,9 @@ export default function DatePicker(props: DatePickerProps) {
                     <button
                       type="button"
                       onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => selectDate(opt.getDate())}
+                      onClick={() => selectDate(opt.getDate(props.timeZone))}
                       class={`ksui-datepicker-quick-btn ${
-                        normalizedSingle() === opt.getDate() ? "ksui-datepicker-quick-btn-active" : ""
+                        normalizedSingle() === opt.getDate(props.timeZone) ? "ksui-datepicker-quick-btn-active" : ""
                       }`}
                     >
                       {opt.label}
@@ -873,14 +851,14 @@ export default function DatePicker(props: DatePickerProps) {
                   {(opt) => {
                     const isActive = () => {
                       const r = rangeValue();
-                      const target = opt.getRange();
+                      const target = opt.getRange(props.timeZone);
                       return r.start === target.start && r.end === target.end;
                     };
                     return (
                       <button
                         type="button"
                         onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => applyQuickRange(opt.getRange())}
+                        onClick={() => applyQuickRange(opt.getRange(props.timeZone))}
                         class={`ksui-datepicker-quick-btn ${
                           isActive() ? "ksui-datepicker-quick-btn-active" : ""
                         }`}
@@ -932,7 +910,7 @@ export default function DatePicker(props: DatePickerProps) {
                     };
                     const isPreviewSingle = () =>
                       !isRangeActive() && preview()?.date === cell.dateStr && !isSelectedSingle();
-                    const isToday = () => cell.dateStr === todayStrConst;
+                    const isToday = () => cell.dateStr === todayStrNow();
                     const rangeState = createMemo(() => rangeCellState(cell.dateStr));
                     const cellStateClass = (): string => {
                       if (!cell.current) return "ksui-datepicker-cell-out";

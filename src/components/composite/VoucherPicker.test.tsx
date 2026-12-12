@@ -735,3 +735,56 @@ describe("VoucherPicker applyOnSelect", () => {
     await waitFor(() => expect(queryByTestId("voucher-picker-popup")).toBeNull());
   });
 });
+
+describe("VoucherPicker timeZone", () => {
+  // 2026-12-13 01:30 AM Asia/Manila == 2026-12-12 17:30 UTC
+  const EARLY_MANILA = new Date("2026-12-12T17:30:00.000Z");
+
+  it("evaluates voucher validity in the requested timeZone during 00:00-08:00", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(EARLY_MANILA);
+    try {
+      mockPagedFetch([
+        voucher({ id: 10, code: "DEC13_ONLY", valid_from: "2026-12-13", valid_until: "2026-12-13" }),
+        voucher({ id: 11, code: "DEC12_ONLY", valid_from: "2026-12-12", valid_until: "2026-12-12" }),
+      ]);
+      const { getByTestId, queryByTestId } = render(() => (
+        <VoucherPicker
+          selected={null}
+          onChange={vi.fn()}
+          subtotal={1000}
+          packageIds={[]}
+          timeZone="Asia/Manila"
+        />
+      ));
+      fireEvent.click(getByTestId("voucher-picker-trigger"));
+      await waitFor(() => expect(getByTestId("voucher-picker-result-10")).toBeTruthy());
+      // DEC13_ONLY is valid in Asia/Manila (Dec 13) and clickable
+      expect(getByTestId("voucher-picker-result-10")).toBeTruthy();
+      // DEC12_ONLY is already expired in Asia/Manila (Dec 13), so it is not an applicable selectable row
+      expect(queryByTestId("voucher-picker-result-11")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("preserves default UTC date behavior when timeZone is omitted", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(EARLY_MANILA);
+    try {
+      mockPagedFetch([
+        voucher({ id: 10, code: "DEC13_ONLY", valid_from: "2026-12-13", valid_until: "2026-12-13" }),
+        voucher({ id: 11, code: "DEC12_ONLY", valid_from: "2026-12-12", valid_until: "2026-12-12" }),
+      ]);
+      const { getByTestId, queryByTestId } = render(() => (
+        <VoucherPicker selected={null} onChange={vi.fn()} subtotal={1000} packageIds={[]} />
+      ));
+      fireEvent.click(getByTestId("voucher-picker-trigger"));
+      await waitFor(() => expect(getByTestId("voucher-picker-result-11")).toBeTruthy());
+      expect(getByTestId("voucher-picker-result-11")).toBeTruthy();
+      expect(queryByTestId("voucher-picker-result-10")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
