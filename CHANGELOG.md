@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.60.0
+
+### Minor Changes
+
+- 68a7b30: Add opt-in `timeZone` prop/option to `DatePicker`, `VoucherPicker`, and `parse-date` helpers so consumers can anchor "today", quick presets, relative date parsing, calendar highlight/default month, and voucher validity checks to an explicit IANA time zone while preserving existing default behavior when omitted.
+
 ## 0.59.0
 
 ### Minor Changes
