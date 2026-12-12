@@ -8,7 +8,14 @@
 // layout, a permission check, per-request init (auth headers / credentials), a
 // refetch trigger, and any extra header actions — so the component carries no
 // app, transport, or auth assumptions of its own.
-import { createSignal, For, Show, type Component, type JSX } from "solid-js";
+import {
+  createSignal,
+  For,
+  onCleanup,
+  Show,
+  type Component,
+  type JSX,
+} from "solid-js";
 import { createStore } from "solid-js/store";
 import Plus from "../../../icons/plus";
 import X from "../../../icons/x";
@@ -80,6 +87,26 @@ export interface ResourcePageProps<T extends ResourceRow> {
 
 type RefetchApi = { refetch: () => void; resetAndRefetch: () => void };
 
+/** Matches the host's offline read-cache miss answer (503, `X-Ks-Offline: miss`). */
+const OFFLINE_MISS_MESSAGE = "Not on this device yet. Connect to load it.";
+const LIST_ERROR_FALLBACK = "Could not load this list. Try again.";
+
+// an empty answer, so the table reaches its empty state and shows the list error there
+const emptyList = (): FetchResult<ResourceRow> => ({ data: [], total: 0 });
+
+type ListError = { message: string; offlineMiss: boolean };
+
+async function listErrorFrom(res: Response, fallback: string): Promise<ListError> {
+  const body = (await res.json().catch(() => ({}))) as { error?: unknown; code?: unknown };
+  const offlineMiss =
+    res.headers.get("X-Ks-Offline") === "miss" || body.code === "offline-miss";
+  const message = typeof body.error === "string" && body.error ? body.error : "";
+  return {
+    offlineMiss,
+    message: message || (offlineMiss ? OFFLINE_MISS_MESSAGE : fallback),
+  };
+}
+
 export function ResourcePage<T extends ResourceRow>(
   props: ResourcePageProps<T>
 ) {
@@ -132,6 +159,27 @@ export function ResourcePage<T extends ResourceRow>(
   );
   const [saving, setSaving] = createSignal(false);
   const [error, setError] = createSignal("");
+  const [listError, setListError] = createSignal<ListError | null>(null);
+  // a failed list reloads once the connection returns
+  const onOnline = () => {
+    if (listError()) refetchFn?.refetch();
+  };
+  if (typeof window !== "undefined") {
+    window.addEventListener("online", onOnline);
+    onCleanup(() => window.removeEventListener("online", onOnline));
+  }
+  const listErrorState = () => {
+    const e = listError();
+    return (
+      <span
+        role="status"
+        data-testid={`${spec.testIdPrefix}-list-error`}
+        data-offline={e?.offlineMiss ? "miss" : undefined}
+      >
+        {e?.message}
+      </span>
+    );
+  };
   const setValue = (key: string, value: string) => setForm(key, value);
 
   function resetForm() {
@@ -297,8 +345,24 @@ export function ResourcePage<T extends ResourceRow>(
             params: FetchParams
           ): Promise<FetchResult<ResourceRow>> => {
             const q = buildListQuery(spec, params, filterState);
-            const res = await doFetch(`${ep.list}?${q}`, reqInit());
-            return res.json();
+            let res: Response;
+            try {
+              res = await doFetch(`${ep.list}?${q}`, reqInit());
+            } catch {
+              setListError({ message: spec.labels.networkError, offlineMiss: false });
+              return emptyList();
+            }
+            if (!res.ok) {
+              const e = await listErrorFrom(
+                res,
+                spec.labels.listErrorFallback ?? LIST_ERROR_FALLBACK
+              );
+              setListError(e);
+              return emptyList();
+            }
+            const result = (await res.json()) as FetchResult<ResourceRow>;
+            setListError(null);
+            return result;
           }}
           columns={columns}
           searching={true}
@@ -308,7 +372,8 @@ export function ResourcePage<T extends ResourceRow>(
           lengthMenu={spec.lengthMenu ? [...spec.lengthMenu] : undefined}
           searchPlaceholder={spec.labels.searchPlaceholder}
           emptyMessage={spec.labels.empty}
-          noResultsMessage={spec.labels.noResults}
+          noResultsMessage={listError()?.message ?? spec.labels.noResults}
+          emptyContent={listError() ? listErrorState : undefined}
           filters={
             <div class="flex items-center gap-2 flex-wrap">
               <For each={spec.filters ?? []}>

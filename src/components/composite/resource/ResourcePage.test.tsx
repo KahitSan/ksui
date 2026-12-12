@@ -173,3 +173,61 @@ describe("ResourcePage permission gates and mutation failures", () => {
     expect(await screen.findByText("PATCH failed visibly")).toBeTruthy();
   });
 });
+
+describe("ResourcePage list load failures", () => {
+  const listFetch = (first: () => Promise<Response>, rows: ResourceRow[] = [ACTIVE]) => {
+    let calls = 0;
+    return vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) return first();
+      return new Response(JSON.stringify({ data: rows, total: rows.length }), { status: 200 });
+    });
+  };
+
+  it("shows the not-on-this-device state for an offline miss and reloads when back online", async () => {
+    const fetchImpl = listFetch(async () =>
+      new Response(
+        JSON.stringify({ error: "Not on this device yet. Connect to load it.", code: "offline-miss" }),
+        { status: 503, headers: { "Content-Type": "application/json", "X-Ks-Offline": "miss" } },
+      ),
+    );
+    render(() => <ResourcePage spec={SPEC} host={host(() => true)} fetchImpl={fetchImpl} />);
+    const state = await screen.findByTestId("resources-list-error");
+    expect(state.textContent).toBe("Not on this device yet. Connect to load it.");
+    expect(state.getAttribute("data-offline")).toBe("miss");
+    expect(screen.queryByText("No resources")).toBeNull();
+
+    window.dispatchEvent(new Event("online"));
+    expect(await screen.findByText(ACTIVE.name as string)).toBeTruthy();
+    expect(screen.queryByTestId("resources-list-error")).toBeNull();
+  });
+
+  it("shows the server error for a 4xx answer instead of crashing", async () => {
+    const fetchImpl = listFetch(async () =>
+      new Response(JSON.stringify({ error: "Forbidden" }), {
+        status: 403,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    render(() => <ResourcePage spec={SPEC} host={host(() => true)} fetchImpl={fetchImpl} />);
+    const state = await screen.findByTestId("resources-list-error");
+    expect(state.textContent).toBe("Forbidden");
+    expect(state.getAttribute("data-offline")).toBeNull();
+  });
+
+  it("shows a fallback for a 5xx answer with no JSON body", async () => {
+    const fetchImpl = listFetch(async () => new Response("<html>bad gateway</html>", { status: 502 }));
+    render(() => <ResourcePage spec={SPEC} host={host(() => true)} fetchImpl={fetchImpl} />);
+    const state = await screen.findByTestId("resources-list-error");
+    expect(state.textContent).toBe("Could not load this list. Try again.");
+  });
+
+  it("shows the network error label when the request itself fails", async () => {
+    const fetchImpl = listFetch(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    render(() => <ResourcePage spec={SPEC} host={host(() => true)} fetchImpl={fetchImpl} />);
+    const state = await screen.findByTestId("resources-list-error");
+    expect(state.textContent).toBe("Network failed");
+  });
+});

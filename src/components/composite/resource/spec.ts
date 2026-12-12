@@ -209,6 +209,8 @@ export interface ResourceUiSpec {
     readonly createErrorFallback: string;
     readonly updateErrorFallback: string;
     readonly networkError: string;
+    /** Shown when the list answer is an error with no message of its own. */
+    readonly listErrorFallback?: string;
     readonly archiveTitle: string;
     readonly archiveMessage: string;
     readonly archiveConfirm: string;
