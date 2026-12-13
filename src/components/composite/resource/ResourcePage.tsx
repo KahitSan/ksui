@@ -45,6 +45,7 @@ import {
 import { renderCell } from "./cells";
 import { ResourceForm } from "./ResourceForm";
 import { ResourceDetail } from "./ResourceDetail";
+import OfflinePending from "../OfflinePending";
 
 /**
  * Application-specific dependencies injected by the consumer. The component holds
@@ -83,6 +84,8 @@ export interface ResourcePageProps<T extends ResourceRow> {
   host: ResourcePageHost;
   /** Test seam: override the fetch implementation (defaults to window.fetch). */
   fetchImpl?: typeof fetch;
+  /** The plugin name: shows its new records that wait on the device above the list. */
+  offlinePlugin?: string;
 }
 
 type RefetchApi = { refetch: () => void; resetAndRefetch: () => void };
@@ -339,6 +342,9 @@ export function ResourcePage<T extends ResourceRow>(
           </>
         }
       >
+        <Show when={props.offlinePlugin}>
+          {(name) => <OfflinePending plugin={name()} queueHref="/inbox/saves" class="mb-3" />}
+        </Show>
         <DataTable<ResourceRow>
           refetchKey={refetchKey}
           fetchFn={async (
