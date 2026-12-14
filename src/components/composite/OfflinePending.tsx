@@ -10,6 +10,7 @@ export interface PendingChange {
   label?: string;
   kind?: "create" | "edit";
   error?: string;
+  createdAt?: string;
 }
 
 interface OfflineHandle {
