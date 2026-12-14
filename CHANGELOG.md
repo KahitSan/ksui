@@ -1,5 +1,16 @@
 # @kahitsan/ksui
 
+## 0.62.0
+
+### Minor Changes
+
+- 55c4498: feat: SyncStatusIcon and createPendingChanges mark rows saved on the device; ResourcePage lists waiting new rows and marks waiting edits instead of a strip
+- 51cae23: feat: waiting rows show the values the person entered (offlineRow, offlineTba), waiting edits show their new values, and the sync icon uses the info colour (danger for failed and needs you)
+
+### Patch Changes
+
+- 59dfbc9: SyncStatusIcon: waiting and uploading show a semi-transparent amber upload glyph whose arrow gently rises and settles (still when the user prefers reduced motion); failed and needs-you stay red and still.
+
 ## 0.61.0
 
 ### Minor Changes
