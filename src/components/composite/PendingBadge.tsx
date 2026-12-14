@@ -1,6 +1,6 @@
-import StatusPill from "../base/StatusPill";
+import SyncStatusIcon from "../base/SyncStatusIcon";
 
-/** Marks a row whose edit waits on the device. Put it next to the row's own status. */
+/** Marks a row whose edit waits on the device. Prefer `SyncStatusIcon` with the change's state. */
 export default function PendingBadge() {
-  return <StatusPill label="Not synced yet" tone="neutral" />;
+  return <SyncStatusIcon state="waiting" />;
 }

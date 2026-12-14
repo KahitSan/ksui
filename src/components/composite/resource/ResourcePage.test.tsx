@@ -231,3 +231,38 @@ describe("ResourcePage list load failures", () => {
     expect(state.textContent).toBe("Network failed");
   });
 });
+
+describe("ResourcePage rows saved on the device", () => {
+  it("lists a new record that waits as a row, and marks a waiting edit on its row", async () => {
+    const listeners: Array<() => void> = [];
+    (window as unknown as { __ksOffline: unknown }).__ksOffline = {
+      changes: async () => [
+        { id: "q1", action: "create", status: "pending", kind: "create", label: "Waiting resource" },
+        { id: "q2", action: "edit", status: "conflict", kind: "edit", ref: "1" },
+      ],
+      on: (cb: () => void) => {
+        listeners.push(cb);
+        return () => undefined;
+      },
+    };
+    try {
+      render(() => (
+        <ResourcePage
+          spec={SPEC}
+          host={host(() => true)}
+          fetchImpl={fetchFor([ACTIVE])}
+          offlinePlugin="resources"
+        />
+      ));
+      expect(await screen.findByText("Waiting resource")).toBeTruthy();
+      const icons = await screen.findAllByTestId("sync-status-icon");
+      expect(icons.map((i) => i.getAttribute("data-state")).sort()).toEqual([
+        "needs-you",
+        "waiting",
+      ]);
+      expect(screen.queryByTestId("offline-pending")).toBeNull();
+    } finally {
+      delete (window as unknown as { __ksOffline?: unknown }).__ksOffline;
+    }
+  });
+});

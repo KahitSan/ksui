@@ -9,6 +9,7 @@
 // refetch trigger, and any extra header actions — so the component carries no
 // app, transport, or auth assumptions of its own.
 import {
+  createMemo,
   createSignal,
   For,
   onCleanup,
@@ -45,7 +46,9 @@ import {
 import { renderCell } from "./cells";
 import { ResourceForm } from "./ResourceForm";
 import { ResourceDetail } from "./ResourceDetail";
-import OfflinePending from "../OfflinePending";
+import SyncStatusIcon, { syncStateOf } from "../../base/SyncStatusIcon";
+import { createPendingChanges, pendingByRef, pendingCreates } from "../pending-changes";
+import type { PendingChange } from "../OfflinePending";
 
 /**
  * Application-specific dependencies injected by the consumer. The component holds
@@ -84,7 +87,7 @@ export interface ResourcePageProps<T extends ResourceRow> {
   host: ResourcePageHost;
   /** Test seam: override the fetch implementation (defaults to window.fetch). */
   fetchImpl?: typeof fetch;
-  /** The plugin name: shows its new records that wait on the device above the list. */
+  /** The plugin name: rows saved on the device but not uploaded get a sync icon, and new ones list first. */
   offlinePlugin?: string;
 }
 
@@ -217,7 +220,8 @@ export function ResourcePage<T extends ResourceRow>(
     method: "POST" | "PUT",
     url: string,
     fallback: string,
-    onOk: (row: ResourceRow) => void
+    onOk: (row: ResourceRow) => void,
+    ref?: number
   ) {
     const msg = validateForm(spec, form);
     if (msg) {
@@ -231,7 +235,11 @@ export function ResourcePage<T extends ResourceRow>(
         url,
         reqInit({
           method,
-          headers: { "Content-Type": "application/json" },
+          // The ref lets a host that keeps the save on the device mark this row.
+          headers: {
+            "Content-Type": "application/json",
+            ...(ref === undefined ? {} : { "X-Ks-Offline-Ref": String(ref) }),
+          },
           body: JSON.stringify(formToBody(spec, form)),
         })
       );
@@ -267,7 +275,8 @@ export function ResourcePage<T extends ResourceRow>(
       (updated) => {
         if (updated && typeof updated.id === "number") setDetailRow(updated);
         setEditing(false);
-      }
+      },
+      row.id
     );
   }
 
@@ -310,11 +319,44 @@ export function ResourcePage<T extends ResourceRow>(
     }
   }
 
+  // Saves that wait on this device: new ones show as rows only here, edits mark their row.
+  const pending = createPendingChanges(() => props.offlinePlugin ?? "");
+  const edits = () => pendingByRef(pending());
+  // Memo: the list reloads only when the count of waiting saves really changes.
+  const pendingCount = createMemo(() => pending().length);
+  const DEVICE_ROW = "__pendingChange";
+  const deviceChange = (row: ResourceRow) =>
+    (row as Record<string, unknown>)[DEVICE_ROW] as PendingChange | undefined;
+  const withDeviceRows = (rows: ResourceRow[]): ResourceRow[] => [
+    ...pendingCreates(pending()).map((c, i) => ({ id: -(i + 1), [DEVICE_ROW]: c }) as ResourceRow),
+    ...rows,
+  ];
+  const titleKey = spec.columns.find((c) => c.render.type === "title")?.key;
+
   const columns: DataTableColumn<ResourceRow>[] = spec.columns.map((c) => ({
     data: c.key,
     title: c.title,
     orderable: c.orderable ?? false,
-    render: (_v, _t, row) => renderCell(spec, c, row, openDetail),
+    render: (_v, _t, row) => {
+      const device = deviceChange(row);
+      if (device) {
+        if (c.key !== titleKey) return "";
+        return (
+          <span class="inline-flex items-center gap-1.5 text-[var(--ks-fg,#ffffff)]">
+            {device.label ?? device.action}
+            <SyncStatusIcon state={syncStateOf(device.status)} />
+          </span>
+        );
+      }
+      const edit = c.key === titleKey ? edits().get(String(row.id)) : undefined;
+      if (!edit) return renderCell(spec, c, row, openDetail);
+      return (
+        <span class="inline-flex items-center gap-1.5">
+          {renderCell(spec, c, row, openDetail)}
+          <SyncStatusIcon state={syncStateOf(edit.status)} />
+        </span>
+      );
+    },
   }));
 
   return (
@@ -342,11 +384,13 @@ export function ResourcePage<T extends ResourceRow>(
           </>
         }
       >
-        <Show when={props.offlinePlugin}>
-          {(name) => <OfflinePending plugin={name()} queueHref="/inbox/saves" class="mb-3" />}
-        </Show>
         <DataTable<ResourceRow>
-          refetchKey={refetchKey}
+          refetchKey={() => {
+            // A change that leaves the device is now a server row: read the list again.
+            void pendingCount();
+            return refetchKey?.();
+          }}
+          transformRows={props.offlinePlugin ? withDeviceRows : undefined}
           fetchFn={async (
             params: FetchParams
           ): Promise<FetchResult<ResourceRow>> => {
