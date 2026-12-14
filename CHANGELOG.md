@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.62.1
+
+### Patch Changes
+
+- 3dde8b1: Fix SearchableSelect option text color being wiped on highlight change when reactive `class` overwrote `classList`.
+
 ## 0.62.0
 
 ### Minor Changes
