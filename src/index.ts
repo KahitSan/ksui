@@ -59,6 +59,8 @@ export { default as BarChart, type BarChartProps, type BarChartPoint } from "./c
 
 // Plugin reusability backlog: atoms migrated from per-plugin copies into the
 // single canonical package.
+export { default as OfflinePending, type OfflinePendingProps, type PendingChange } from "./components/composite/OfflinePending";
+export { default as PendingBadge } from "./components/composite/PendingBadge";
 export { default as StatusPill, type StatusTone } from "./components/base/StatusPill";
 export { default as SegmentedFilter, type SegmentedFilterProps, type SegmentedFilterOption, type SegmentedFilterIcon } from "./components/base/SegmentedFilter";
 export { default as MultiSelectGroup, type MultiSelectGroupProps, type MultiSelectGroupVariant, type MultiSelectOption } from "./components/base/MultiSelectGroup";
