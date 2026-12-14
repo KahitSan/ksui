@@ -25,7 +25,7 @@ const META: Record<SyncState, { icon: typeof CloudUpload; text: string; color: s
   uploading: {
     icon: LoaderCircle,
     text: "Uploading now.",
-    color: "text-[var(--ks-info-fg,#60a5fa)]",
+    color: "text-[var(--ks-info-fg,#7dd3fc)]",
   },
   failed: {
     icon: CircleAlert,
