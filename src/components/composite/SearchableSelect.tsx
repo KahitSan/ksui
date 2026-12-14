@@ -110,11 +110,10 @@ export default function SearchableSelect(props: SearchableSelectProps): JSX.Elem
         aria-expanded={open()}
         disabled={props.disabled || busy()}
         onClick={() => !props.disabled && setOpen((o) => !o)}
-        class={
+        class={`${
           props.triggerClass ??
           "inline-flex items-center gap-1.5 text-xs text-[var(--ks-fg,#ffffff)] bg-[color-mix(in_srgb,var(--ks-border,rgba(39,39,42,0.5))_60%,transparent)] hover:bg-[var(--ks-surface-raised,#1a1a1a)] border border-[color-mix(in_srgb,var(--ks-border-strong,#3f3f46)_60%,transparent)] rounded px-2 py-1 cursor-pointer transition-colors"
-        }
-        classList={{ "cursor-not-allowed opacity-60": props.disabled }}
+        }${props.disabled ? " cursor-not-allowed opacity-60" : ""}`}
         title={props.disabled ? undefined : "Click to select"}
       >
         <span class={props.triggerLabelClass ?? "truncate max-w-[180px]"}>
@@ -186,11 +185,11 @@ export default function SearchableSelect(props: SearchableSelectProps): JSX.Elem
                             highlighted()
                               ? "bg-[color-mix(in_srgb,var(--ks-primary,#c9a961)_15%,transparent)]"
                               : "hover:bg-[color-mix(in_srgb,var(--ks-primary,#c9a961)_10%,transparent)]"
+                          } ${
+                            selected()
+                              ? "text-[var(--ks-accent,#fbbf24)]"
+                              : "text-[var(--ks-fg,#ffffff)]"
                           }`}
-                          classList={{
-                            "text-[var(--ks-accent,#fbbf24)]": selected(),
-                            "text-[var(--ks-fg,#ffffff)]": !selected(),
-                          }}
                         >
                           <span class="flex flex-col min-w-0">
                             <span class="font-medium truncate">{opt.label}</span>

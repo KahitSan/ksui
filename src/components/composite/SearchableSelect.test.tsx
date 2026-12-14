@@ -44,4 +44,32 @@ describe("SearchableSelect", () => {
       expect(document.activeElement).toBe(trigger);
     });
   });
+
+  it("preserves option text color classes across highlight changes", async () => {
+    const { getByTestId } = render(() => (
+      <SearchableSelect
+        value="1"
+        options={OPTIONS}
+        onChange={vi.fn()}
+        triggerTestId="ss-trigger"
+      />
+    ));
+
+    fireEvent.click(getByTestId("ss-trigger"));
+    const options = await waitFor(() => screen.getAllByRole("option"));
+
+    expect(options[0].classList.contains("text-[var(--ks-accent,#fbbf24)]")).toBe(true);
+    expect(options[1].classList.contains("text-[var(--ks-fg,#ffffff)]")).toBe(true);
+
+    // Highlight option 1, then move highlight to option 2 and option 0.
+    fireEvent.mouseEnter(options[1]);
+    expect(options[1].classList.contains("text-[var(--ks-fg,#ffffff)]")).toBe(true);
+
+    fireEvent.mouseEnter(options[2]);
+    expect(options[1].classList.contains("text-[var(--ks-fg,#ffffff)]")).toBe(true);
+    expect(options[2].classList.contains("text-[var(--ks-fg,#ffffff)]")).toBe(true);
+
+    fireEvent.mouseEnter(options[0]);
+    expect(options[0].classList.contains("text-[var(--ks-accent,#fbbf24)]")).toBe(true);
+  });
 });
