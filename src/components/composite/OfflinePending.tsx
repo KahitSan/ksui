@@ -66,7 +66,7 @@ export default function OfflinePending(props: OfflinePendingProps) {
             </a>
           </Show>
         </p>
-        <ul class="mt-1 divide-y divide-[var(--ks-border,#27272a)]">
+        <ul class="mt-1 divide-y divide-[var(--ks-border,rgba(39,39,42,0.5))]">
           <For each={changes()}>
             {(c) => (
               <li class="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 text-[13px] text-[var(--ks-fg,#ffffff)]">
