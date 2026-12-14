@@ -11,6 +11,8 @@ export interface PendingChange {
   kind?: "create" | "edit";
   error?: string;
   createdAt?: string;
+  /** Values the list shows for this record while it waits: what the person entered (new values for an edit). */
+  row?: Record<string, unknown>;
 }
 
 interface OfflineHandle {

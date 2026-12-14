@@ -89,6 +89,10 @@ export interface ResourcePageProps<T extends ResourceRow> {
   fetchImpl?: typeof fetch;
   /** The plugin name: rows saved on the device but not uploaded get a sync icon, and new ones list first. */
   offlinePlugin?: string;
+  /** The values a waiting save shows in its row (names, not ids). Defaults to the saved body. */
+  offlineRow?: (body: Record<string, unknown>) => Record<string, unknown>;
+  /** Columns only the server can fill (codes, numbers): a waiting row shows "TBA" there. */
+  offlineTba?: readonly string[];
 }
 
 type RefetchApi = { refetch: () => void; resetAndRefetch: () => void };
@@ -230,6 +234,11 @@ export function ResourcePage<T extends ResourceRow>(
     }
     setSaving(true);
     setError("");
+    const body = formToBody(spec, form);
+    // What this list shows for the record while it waits on the device; the host keeps it local.
+    const offlineRow = props.offlinePlugin
+      ? encodeURIComponent(JSON.stringify(props.offlineRow ? props.offlineRow(body) : body))
+      : undefined;
     try {
       const res = await doFetch(
         url,
@@ -239,8 +248,9 @@ export function ResourcePage<T extends ResourceRow>(
           headers: {
             "Content-Type": "application/json",
             ...(ref === undefined ? {} : { "X-Ks-Offline-Ref": String(ref) }),
+            ...(offlineRow === undefined ? {} : { "X-Ks-Offline-Row": offlineRow }),
           },
-          body: JSON.stringify(formToBody(spec, form)),
+          body: JSON.stringify(body),
         })
       );
       // create allows the idempotent-200 path; both treat non-ok as an error
@@ -328,7 +338,9 @@ export function ResourcePage<T extends ResourceRow>(
   const deviceChange = (row: ResourceRow) =>
     (row as Record<string, unknown>)[DEVICE_ROW] as PendingChange | undefined;
   const withDeviceRows = (rows: ResourceRow[]): ResourceRow[] => [
-    ...pendingCreates(pending()).map((c, i) => ({ id: -(i + 1), [DEVICE_ROW]: c }) as ResourceRow),
+    ...pendingCreates(pending()).map(
+      (c, i) => ({ ...(c.row ?? {}), id: -(i + 1), [DEVICE_ROW]: c }) as ResourceRow,
+    ),
     ...rows,
   ];
   const titleKey = spec.columns.find((c) => c.render.type === "title")?.key;
@@ -340,19 +352,23 @@ export function ResourcePage<T extends ResourceRow>(
     render: (_v, _t, row) => {
       const device = deviceChange(row);
       if (device) {
-        if (c.key !== titleKey) return "";
+        if (props.offlineTba?.includes(c.key)) return <span class="text-[var(--ks-fg-muted,#a1a1aa)] text-sm">TBA</span>;
+        if (c.key !== titleKey) return renderCell(spec, c, row, openDetail);
+        // Not a button: there is no saved record to open yet.
         return (
           <span class="inline-flex items-center gap-1.5 text-[var(--ks-fg,#ffffff)]">
-            {device.label ?? device.action}
+            {String(row[c.key] ?? device.label ?? device.action)}
             <SyncStatusIcon state={syncStateOf(device.status)} />
           </span>
         );
       }
-      const edit = c.key === titleKey ? edits().get(String(row.id)) : undefined;
-      if (!edit) return renderCell(spec, c, row, openDetail);
+      const edit = edits().get(String(row.id));
+      // A waiting edit shows the values the person saved, not the old ones.
+      const shown = edit?.row ? ({ ...row, ...edit.row, id: row.id } as ResourceRow) : row;
+      if (!edit || c.key !== titleKey) return renderCell(spec, c, shown, openDetail);
       return (
         <span class="inline-flex items-center gap-1.5">
-          {renderCell(spec, c, row, openDetail)}
+          {renderCell(spec, c, shown, openDetail)}
           <SyncStatusIcon state={syncStateOf(edit.status)} />
         </span>
       );

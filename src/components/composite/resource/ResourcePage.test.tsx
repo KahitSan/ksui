@@ -266,3 +266,41 @@ describe("ResourcePage rows saved on the device", () => {
     }
   });
 });
+
+describe("ResourcePage waiting rows show what the person entered", () => {
+  const WIDE: ResourceUiSpec = {
+    ...SPEC,
+    columns: [
+      { key: "name", title: "Name", render: { type: "title" } },
+      { key: "city", title: "City", render: { type: "text" } },
+      { key: "code", title: "Code", render: { type: "text" } },
+    ],
+  };
+  it("fills a new row from its values, shows TBA for server-only columns, and shows the new values of an edit", async () => {
+    (window as unknown as { __ksOffline: unknown }).__ksOffline = {
+      changes: async () => [
+        { id: "q1", action: "create", status: "pending", kind: "create", label: "x", row: { name: "Rent", city: "Naga" } },
+        { id: "q2", action: "edit", status: "pending", kind: "edit", ref: "1", row: { city: "Legazpi" } },
+      ],
+      on: () => () => undefined,
+    };
+    try {
+      render(() => (
+        <ResourcePage
+          spec={WIDE}
+          host={host(() => true)}
+          fetchImpl={fetchFor([{ ...ACTIVE, city: "Iriga", code: "R-1" }])}
+          offlinePlugin="resources"
+          offlineTba={["code"]}
+        />
+      ));
+      expect(await screen.findByText("Rent")).toBeTruthy();
+      expect(screen.getByText("Naga")).toBeTruthy();
+      expect(screen.getByText("TBA")).toBeTruthy();
+      expect(await screen.findByText("Legazpi")).toBeTruthy();
+      expect(screen.queryByText("Iriga")).toBeNull();
+    } finally {
+      delete (window as unknown as { __ksOffline?: unknown }).__ksOffline;
+    }
+  });
+});

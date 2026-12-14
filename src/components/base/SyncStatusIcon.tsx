@@ -20,7 +20,7 @@ const META: Record<SyncState, { icon: typeof CloudUpload; text: string; color: s
   waiting: {
     icon: CloudUpload,
     text: "Not uploaded yet. It will upload when the connection is back.",
-    color: "text-[var(--ks-fg-muted,#a1a1aa)]",
+    color: "text-[var(--ks-info-fg,#7dd3fc)]",
   },
   uploading: {
     icon: LoaderCircle,
@@ -30,7 +30,7 @@ const META: Record<SyncState, { icon: typeof CloudUpload; text: string; color: s
   failed: {
     icon: CircleAlert,
     text: "Not uploaded. Open the save queue to retry or discard.",
-    color: "text-[var(--ks-warning-fg,#fbbf24)]",
+    color: "text-[var(--ks-danger-fg,#f87171)]",
   },
   "needs-you": {
     icon: CircleAlert,
