@@ -1,5 +1,15 @@
 # @kahitsan/ksui
 
+## 0.61.0
+
+### Minor Changes
+
+- 3aec039: feat: OfflinePending strip and PendingBadge for changes saved on the device
+
+### Patch Changes
+
+- 8d3e082: fix: modal text takes the theme colour, not the black default of the dialog element
+
 ## 0.60.0
 
 ### Minor Changes
