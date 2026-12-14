@@ -39,7 +39,7 @@ const STYLE_ID = "ksui-modal-style";
 // the old --ksui-modal-* name as the live read-point, per §1.4's direction,
 // now falling through to the new token before the dark literal.
 const STYLE_CSS = `
-.ksui-modal-dialog{position:fixed;inset:0;z-index:50;background:transparent;padding:0;margin:0;max-width:none;max-height:none;width:100vw;height:100vh;border:0;}
+.ksui-modal-dialog{position:fixed;inset:0;z-index:50;background:transparent;color:var(--ks-fg,#ffffff);padding:0;margin:0;max-width:none;max-height:none;width:100vw;height:100vh;border:0;}
 .ksui-modal-dialog[open]{display:flex;align-items:center;justify-content:center;padding:1rem;}
 .ksui-modal-dialog::backdrop{background:var(--ks-overlay, rgba(0,0,0,0.7));backdrop-filter:blur(4px);}
 .ksui-modal-sheet-overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;}
