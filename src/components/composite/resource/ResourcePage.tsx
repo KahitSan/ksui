@@ -9,6 +9,7 @@
 // refetch trigger, and any extra header actions — so the component carries no
 // app, transport, or auth assumptions of its own.
 import {
+  createMemo,
   createSignal,
   For,
   onCleanup,
@@ -45,7 +46,9 @@ import {
 import { renderCell } from "./cells";
 import { ResourceForm } from "./ResourceForm";
 import { ResourceDetail } from "./ResourceDetail";
-import OfflinePending from "../OfflinePending";
+import SyncStatusIcon, { syncStateOf } from "../../base/SyncStatusIcon";
+import { createPendingChanges, pendingByRef, pendingCreates } from "../pending-changes";
+import type { PendingChange } from "../OfflinePending";
 
 /**
  * Application-specific dependencies injected by the consumer. The component holds
@@ -84,8 +87,12 @@ export interface ResourcePageProps<T extends ResourceRow> {
   host: ResourcePageHost;
   /** Test seam: override the fetch implementation (defaults to window.fetch). */
   fetchImpl?: typeof fetch;
-  /** The plugin name: shows its new records that wait on the device above the list. */
+  /** The plugin name: rows saved on the device but not uploaded get a sync icon, and new ones list first. */
   offlinePlugin?: string;
+  /** The values a waiting save shows in its row (names, not ids). Defaults to the saved body. */
+  offlineRow?: (body: Record<string, unknown>) => Record<string, unknown>;
+  /** Columns only the server can fill (codes, numbers): a waiting row shows "TBA" there. */
+  offlineTba?: readonly string[];
 }
 
 type RefetchApi = { refetch: () => void; resetAndRefetch: () => void };
@@ -217,7 +224,8 @@ export function ResourcePage<T extends ResourceRow>(
     method: "POST" | "PUT",
     url: string,
     fallback: string,
-    onOk: (row: ResourceRow) => void
+    onOk: (row: ResourceRow) => void,
+    ref?: number
   ) {
     const msg = validateForm(spec, form);
     if (msg) {
@@ -226,13 +234,23 @@ export function ResourcePage<T extends ResourceRow>(
     }
     setSaving(true);
     setError("");
+    const body = formToBody(spec, form);
+    // What this list shows for the record while it waits on the device; the host keeps it local.
+    const offlineRow = props.offlinePlugin
+      ? encodeURIComponent(JSON.stringify(props.offlineRow ? props.offlineRow(body) : body))
+      : undefined;
     try {
       const res = await doFetch(
         url,
         reqInit({
           method,
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(formToBody(spec, form)),
+          // The ref lets a host that keeps the save on the device mark this row.
+          headers: {
+            "Content-Type": "application/json",
+            ...(ref === undefined ? {} : { "X-Ks-Offline-Ref": String(ref) }),
+            ...(offlineRow === undefined ? {} : { "X-Ks-Offline-Row": offlineRow }),
+          },
+          body: JSON.stringify(body),
         })
       );
       // create allows the idempotent-200 path; both treat non-ok as an error
@@ -267,7 +285,8 @@ export function ResourcePage<T extends ResourceRow>(
       (updated) => {
         if (updated && typeof updated.id === "number") setDetailRow(updated);
         setEditing(false);
-      }
+      },
+      row.id
     );
   }
 
@@ -310,11 +329,50 @@ export function ResourcePage<T extends ResourceRow>(
     }
   }
 
+  // Saves that wait on this device: new ones show as rows only here, edits mark their row.
+  const pending = createPendingChanges(() => props.offlinePlugin ?? "");
+  const edits = () => pendingByRef(pending());
+  // Memo: the list reloads only when the count of waiting saves really changes.
+  const pendingCount = createMemo(() => pending().length);
+  const DEVICE_ROW = "__pendingChange";
+  const deviceChange = (row: ResourceRow) =>
+    (row as Record<string, unknown>)[DEVICE_ROW] as PendingChange | undefined;
+  const withDeviceRows = (rows: ResourceRow[]): ResourceRow[] => [
+    ...pendingCreates(pending()).map(
+      (c, i) => ({ ...(c.row ?? {}), id: -(i + 1), [DEVICE_ROW]: c }) as ResourceRow,
+    ),
+    ...rows,
+  ];
+  const titleKey = spec.columns.find((c) => c.render.type === "title")?.key;
+
   const columns: DataTableColumn<ResourceRow>[] = spec.columns.map((c) => ({
     data: c.key,
     title: c.title,
     orderable: c.orderable ?? false,
-    render: (_v, _t, row) => renderCell(spec, c, row, openDetail),
+    render: (_v, _t, row) => {
+      const device = deviceChange(row);
+      if (device) {
+        if (props.offlineTba?.includes(c.key)) return <span class="text-[var(--ks-fg-muted,#a1a1aa)] text-sm">TBA</span>;
+        if (c.key !== titleKey) return renderCell(spec, c, row, openDetail);
+        // Not a button: there is no saved record to open yet.
+        return (
+          <span class="inline-flex items-center gap-1.5 text-[var(--ks-fg,#ffffff)]">
+            {String(row[c.key] ?? device.label ?? device.action)}
+            <SyncStatusIcon state={syncStateOf(device.status)} />
+          </span>
+        );
+      }
+      const edit = edits().get(String(row.id));
+      // A waiting edit shows the values the person saved, not the old ones.
+      const shown = edit?.row ? ({ ...row, ...edit.row, id: row.id } as ResourceRow) : row;
+      if (!edit || c.key !== titleKey) return renderCell(spec, c, shown, openDetail);
+      return (
+        <span class="inline-flex items-center gap-1.5">
+          {renderCell(spec, c, shown, openDetail)}
+          <SyncStatusIcon state={syncStateOf(edit.status)} />
+        </span>
+      );
+    },
   }));
 
   return (
@@ -342,11 +400,13 @@ export function ResourcePage<T extends ResourceRow>(
           </>
         }
       >
-        <Show when={props.offlinePlugin}>
-          {(name) => <OfflinePending plugin={name()} queueHref="/inbox/saves" class="mb-3" />}
-        </Show>
         <DataTable<ResourceRow>
-          refetchKey={refetchKey}
+          refetchKey={() => {
+            // A change that leaves the device is now a server row: read the list again.
+            void pendingCount();
+            return refetchKey?.();
+          }}
+          transformRows={props.offlinePlugin ? withDeviceRows : undefined}
           fetchFn={async (
             params: FetchParams
           ): Promise<FetchResult<ResourceRow>> => {
