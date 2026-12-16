@@ -125,8 +125,8 @@
         "move",
         "package",
         "palette",
-        "panel-left",
-        "panel-left-close"
+        null,
+        null
       ],
       "columns": 4,
       "rows": 4,
@@ -273,6 +273,18 @@
       "sha256": "8acb64f5065a790aad076628359a46fc8b326d618e8d518cb2462d52f2c6755c",
       "provenance": "Built-in GPT Image, variant 3 of 3; exact prompt and original master retained",
       "status": "ready"
+    },
+    {
+      "id": "panel-left-pair-v1",
+      "columns": 2,
+      "rows": 1,
+      "names": [
+        "panel-left-close",
+        "panel-left-open"
+      ],
+      "sha256": "333e97973b5bf90bc0461168058d34986276e7f89d30baab495cdcb303445e73",
+      "provenance": "Built-in GPT Image; exact prompt and original master retained; sidebar collapse/expand pair",
+      "status": "ready"
     }
   ],
   "expectedNames": [
@@ -352,8 +364,8 @@
     "move",
     "package",
     "palette",
-    "panel-left",
     "panel-left-close",
+    "panel-left-open",
     "paperclip",
     "pencil",
     "phone",

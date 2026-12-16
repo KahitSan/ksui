@@ -31,3 +31,5 @@ BIR document identities are available as `BirForm2307`, `BirForm0619E`, and `Bir
 `BirCroc` (`bir-croc`) is the section identity for BIR forms: a crocodile head with an open mouth. It is not a document identity, so pair it with a visible section label.
 
 `Overview` (`overview`) is the identity for a page that gathers everything in one place: an almond eye with a four-cell cluster as its pupil. Pair it with a visible label.
+
+`PanelLeftClose` (`panel-left-close`) and `PanelLeftOpen` (`panel-left-open`) provide the sidebar collapse and expand toggle pair; `PanelLeft` (`panel-left`) defaults to the collapse glyph.

@@ -23,7 +23,7 @@ const previous = await fs.readFile(path.join(outputRoot, "metrics.generated.json
 const cached = previous?.pipelineHash === pipelineHash ? new Map(previous.icons.map((icon) => [icon.name, icon])) : new Map();
 const edge = 144;
 // These common navigation glyphs must paint without another image round-trip.
-const inlineRasterNames = new Set(["panel-left-close", "inbox", "bir-office"]);
+const inlineRasterNames = new Set(["panel-left-close", "panel-left-open", "inbox", "bir-office"]);
 await fs.mkdir(outputRoot, { recursive: true });
 await fs.mkdir(artworkRoot, { recursive: true });
 const results = [];

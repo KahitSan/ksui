@@ -1,0 +1,21 @@
+{
+  "tool": "built-in GPT Image",
+  "master": "panel-left-pair-v1-original.png",
+  "size": [
+    1774,
+    887
+  ],
+  "hasAlpha": true,
+  "sha256": "333e97973b5bf90bc0461168058d34986276e7f89d30baab495cdcb303445e73",
+  "promptFile": "panel-left-pair-v1.prompt.txt",
+  "subjects": [
+    "panel-left-close",
+    "panel-left-open"
+  ],
+  "references": [
+    "assets/icon-sources/v4-seed-original.png",
+    "assets/icon-sources/v4-family-01-original.png",
+    "assets/icon-sources/v4-family-02-qa-white.png"
+  ],
+  "status": "adopted: sidebar collapse/expand toggle pair (panel-left defaults to panel-left-close)"
+}

@@ -76,8 +76,8 @@
     "move",
     "package",
     "palette",
-    "panel-left",
     "panel-left-close",
+    "panel-left-open",
     "paperclip",
     "pencil",
     "phone",
@@ -597,12 +597,17 @@
     },
     {
       "name": "panel-left",
-      "source": "panel-left",
+      "source": "panel-left-close",
       "rotation": 0
     },
     {
       "name": "panel-left-close",
       "source": "panel-left-close",
+      "rotation": 0
+    },
+    {
+      "name": "panel-left-open",
+      "source": "panel-left-open",
       "rotation": 0
     },
     {

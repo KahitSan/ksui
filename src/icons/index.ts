@@ -165,6 +165,7 @@ export { default as CircleCheckBold } from "./circle-check-bold";
 export { default as TaxDocument } from "./tax-document";
 export { default as Github } from "./github";
 export { default as BirOffice } from "./bir-office";
+export { default as PanelLeftOpen } from "./panel-left-open";
 export { default as Sales } from "./sales";
 export { default as BirForm2307 } from "./bir-form-2307";
 export { default as BirForm0619E } from "./bir-form-0619-e";
