@@ -168,6 +168,7 @@ const loaders = {
   "tax-document": () => import("./tax-document"),
   "github": () => import("./github"),
   "bir-office": () => import("./bir-office"),
+  "panel-left-open": () => import("./panel-left-open"),
   "sales": () => import("./sales"),
   "bir-form-2307": () => import("./bir-form-2307"),
   "bir-form-0619-e": () => import("./bir-form-0619-e"),
