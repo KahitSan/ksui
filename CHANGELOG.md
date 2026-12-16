@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.63.0
+
+### Minor Changes
+
+- 82115fe: Add `PanelLeftOpen` (`panel-left-open`) and update `PanelLeftClose` (`panel-left-close`) and `PanelLeft` (`panel-left`) with the sidebar collapse and expand glyph pair.
+
 ## 0.62.1
 
 ### Patch Changes
