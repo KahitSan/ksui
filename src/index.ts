@@ -294,8 +294,13 @@ export {
   createPendingFile,
   revokePendingFile,
   uploadPendingFiles,
+  uploadPendingFilesDetailed,
 } from "./utils/pending-file";
-export type { PendingFile, UploadPendingFilesOptions } from "./utils/pending-file";
+export type {
+  PendingFile,
+  UploadFileFailure,
+  UploadPendingFilesOptions,
+} from "./utils/pending-file";
 
 export { useAccountsIndex, resolveAccount, resolveAccountName } from "./utils/accounts-index";
 
