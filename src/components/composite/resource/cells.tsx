@@ -4,12 +4,18 @@ import type { JSX } from "solid-js";
 import StatusPill from "../../base/StatusPill";
 import type { ResourceRow, ResourceUiSpec, UiColumn } from "./spec";
 
+export interface RenderCellOptions {
+  /** Omit the active-state StatusPill when the table is already filtered to active rows. */
+  omitActiveStatus?: boolean;
+}
+
 /** Render a single cell for `column` from `row`. `onTitleClick` opens detail. */
 export function renderCell(
   spec: ResourceUiSpec,
   column: UiColumn,
   row: ResourceRow,
   onTitleClick: (id: number) => void,
+  options?: RenderCellOptions,
 ): JSX.Element | string {
   const r = column.render;
   const raw = row[column.key];
@@ -30,8 +36,9 @@ export function renderCell(
     }
     case "status": {
       const active = Boolean(raw);
+      if (active && options?.omitActiveStatus) return "";
       const arm = active ? r.active : r.inactive;
-      return <StatusPill label={arm.label} tone={arm.tone} solid />;
+      return <StatusPill label={arm.label} tone={arm.tone} />;
     }
     case "text":
     default: {

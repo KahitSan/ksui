@@ -350,10 +350,11 @@ export function ResourcePage<T extends ResourceRow>(
     title: c.title,
     orderable: c.orderable ?? false,
     render: (_v, _t, row) => {
+      const cellOpts = { omitActiveStatus: filterState.status === "active" };
       const device = deviceChange(row);
       if (device) {
         if (props.offlineTba?.includes(c.key)) return <span class="text-[var(--ks-fg-muted,#a1a1aa)] text-sm">TBA</span>;
-        if (c.key !== titleKey) return renderCell(spec, c, row, openDetail);
+        if (c.key !== titleKey) return renderCell(spec, c, row, openDetail, cellOpts);
         // Not a button: there is no saved record to open yet.
         return (
           <span class="inline-flex items-center gap-1.5 text-[var(--ks-fg,#ffffff)]">
@@ -365,10 +366,10 @@ export function ResourcePage<T extends ResourceRow>(
       const edit = edits().get(String(row.id));
       // A waiting edit shows the values the person saved, not the old ones.
       const shown = edit?.row ? ({ ...row, ...edit.row, id: row.id } as ResourceRow) : row;
-      if (!edit || c.key !== titleKey) return renderCell(spec, c, shown, openDetail);
+      if (!edit || c.key !== titleKey) return renderCell(spec, c, shown, openDetail, cellOpts);
       return (
         <span class="inline-flex items-center gap-1.5">
-          {renderCell(spec, c, shown, openDetail)}
+          {renderCell(spec, c, shown, openDetail, cellOpts)}
           <SyncStatusIcon state={syncStateOf(edit.status)} />
         </span>
       );

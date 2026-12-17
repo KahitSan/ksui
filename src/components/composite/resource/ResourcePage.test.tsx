@@ -304,3 +304,50 @@ describe("ResourcePage waiting rows show what the person entered", () => {
     }
   });
 });
+
+describe("ResourcePage status pill visibility", () => {
+  const WITH_STATUS: ResourceUiSpec = {
+    ...SPEC,
+    columns: [
+      { key: "name", title: "Name", render: { type: "title" } },
+      {
+        key: "archived",
+        title: "Status",
+        render: {
+          type: "status",
+          active: { label: "Active", tone: "success" },
+          inactive: { label: "Archived", tone: "neutral" },
+        },
+      },
+    ],
+    filters: [
+      {
+        type: "segmented",
+        param: "status",
+        options: ["active", "archived", "all"],
+        default: "active",
+        testIdPrefix: "res-status",
+      },
+    ],
+  };
+
+  it("omits redundant active status pills when filtered to active and shows them on all", async () => {
+    const fetchImpl = fetchFor([ACTIVE, ARCHIVED]);
+    render(() => (
+      <ResourcePage
+        spec={WITH_STATUS}
+        host={host(() => true)}
+        fetchImpl={fetchImpl}
+      />
+    ));
+    expect(await screen.findByText("Active resource")).toBeTruthy();
+    // Active filter is selected by default: active row omits pill, archived exception still shows.
+    expect(screen.queryByText("Active", { selector: "span" })).toBeNull();
+    expect(screen.getByText("Archived", { selector: "span" })).toBeTruthy();
+
+    // Switching to "all" restores the active status pill.
+    fireEvent.click(screen.getByTestId("res-status-all"));
+    expect(await screen.findByText("Active", { selector: "span" })).toBeTruthy();
+    expect(screen.getByText("Archived", { selector: "span" })).toBeTruthy();
+  });
+});
