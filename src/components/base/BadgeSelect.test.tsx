@@ -124,4 +124,18 @@ describe("BadgeSelect", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     expect(onChange).toHaveBeenCalledWith("c");
   });
+
+  it("supports custom renderBadge trigger content without nesting buttons", () => {
+    const { getByRole, getByTestId } = render(() => (
+      <BadgeSelect
+        value="admin"
+        options={OPTIONS}
+        onChange={() => {}}
+        renderBadge={({ label }) => <span data-testid="custom-pill">{label}</span>}
+      />
+    ));
+    const trigger = getByRole("button");
+    expect(trigger.contains(getByTestId("custom-pill"))).toBe(true);
+    expect(trigger.querySelector("button")).toBeNull();
+  });
 });

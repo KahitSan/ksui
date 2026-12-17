@@ -64,6 +64,12 @@ export { default as PendingBadge } from "./components/composite/PendingBadge";
 export { default as SyncStatusIcon, syncStateOf, type SyncState, type SyncStatusIconProps } from "./components/base/SyncStatusIcon";
 export { createPendingChanges, pendingByRef, pendingCreates } from "./components/composite/pending-changes";
 export { default as StatusPill, type StatusTone } from "./components/base/StatusPill";
+export {
+  default as RolePill,
+  formatRoleLabel,
+  type RolePillProps,
+  type RolePillTone,
+} from "./components/base/RolePill";
 export { default as SegmentedFilter, type SegmentedFilterProps, type SegmentedFilterOption, type SegmentedFilterIcon } from "./components/base/SegmentedFilter";
 export { default as MultiSelectGroup, type MultiSelectGroupProps, type MultiSelectGroupVariant, type MultiSelectOption } from "./components/base/MultiSelectGroup";
 export { default as CopyButton } from "./components/base/CopyButton";
