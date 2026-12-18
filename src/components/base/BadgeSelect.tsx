@@ -20,6 +20,8 @@ export interface BadgeSelectProps {
   /** Map the selected value to the trigger badge's classes (DI). Defaults to a
    *  neutral zinc chip — the caller injects its own tone mapping. */
   badgeClass?: (value: string) => string;
+  /** Optional custom render function for the trigger badge content. */
+  renderBadge?: (info: { value: string; label: string; busy: boolean }) => JSX.Element;
   onChange: (next: string) => void | Promise<void>;
   /** Show the inline search box when options exceed this count. Default 5. */
   searchThreshold?: number;
@@ -139,12 +141,22 @@ export default function BadgeSelect(props: BadgeSelectProps): JSX.Element {
         aria-expanded={open()}
         disabled={props.disabled || busy()}
         onClick={() => !props.disabled && setOpen((o) => !o)}
-        class={`text-xs font-medium px-1.5 py-0.5 rounded cursor-pointer transition-colors hover:ring-1 hover:ring-[color-mix(in_srgb,var(--ks-accent,#fbbf24)_40%,transparent)] ${badgeClass()} ${
-          props.disabled ? "cursor-not-allowed opacity-60" : ""
-        }`}
+        class={
+          props.renderBadge
+            ? `inline-flex items-center rounded-md cursor-pointer transition-colors hover:ring-1 hover:ring-[color-mix(in_srgb,var(--ks-accent,#fbbf24)_40%,transparent)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ks-accent,#fbbf24)] ${
+                props.disabled ? "cursor-not-allowed opacity-60" : ""
+              }`
+            : `text-xs font-medium px-1.5 py-0.5 rounded cursor-pointer transition-colors hover:ring-1 hover:ring-[color-mix(in_srgb,var(--ks-accent,#fbbf24)_40%,transparent)] ${badgeClass()} ${
+                props.disabled ? "cursor-not-allowed opacity-60" : ""
+              }`
+        }
         title={props.disabled ? "" : (props.title ?? "Click to change")}
       >
-        {busy() ? "…" : currentLabel()}
+        {props.renderBadge
+          ? props.renderBadge({ value: props.value, label: currentLabel(), busy: busy() })
+          : busy()
+            ? "…"
+            : currentLabel()}
       </button>
       <Show when={open()}>
         <Portal mount={layer.mount()}>
