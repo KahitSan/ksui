@@ -33,3 +33,5 @@ BIR document identities are available as `BirForm2307`, `BirForm0619E`, and `Bir
 `Overview` (`overview`) is the identity for a page that gathers everything in one place: an almond eye with a four-cell cluster as its pupil. Pair it with a visible label.
 
 `PanelLeftClose` (`panel-left-close`) and `PanelLeftOpen` (`panel-left-open`) provide the sidebar collapse and expand toggle pair; `PanelLeft` (`panel-left`) defaults to the collapse glyph.
+
+`ScheduleOneTime` (`schedule-one-time`), `ScheduleInstallment` (`schedule-installment`), and `ScheduleOpenEnded` (`schedule-open-ended`) identify one-time, finite installment, and open-ended recurring schedules. Pair each with a visible label.

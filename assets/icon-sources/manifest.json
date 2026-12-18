@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "expectedCount": 133,
+  "expectedCount": 136,
   "approvedContract": "scripts/icon-artwork-contract.json",
   "approvedStyle": "V4 Refined Solid",
   "groups": [
@@ -285,6 +285,39 @@
       "sha256": "333e97973b5bf90bc0461168058d34986276e7f89d30baab495cdcb303445e73",
       "provenance": "Built-in GPT Image; exact prompt and original master retained; sidebar collapse/expand pair",
       "status": "ready"
+    },
+    {
+      "id": "schedule-one-time-v3",
+      "columns": 1,
+      "rows": 1,
+      "names": [
+        "schedule-one-time"
+      ],
+      "sha256": "aeb5bb874436763a5700378d0b5e044610c629d58911d679ada15d807040527a",
+      "provenance": "Built-in GPT Image, v3 master; exact prompt and original master retained",
+      "status": "ready"
+    },
+    {
+      "id": "schedule-installment-v3",
+      "columns": 1,
+      "rows": 1,
+      "names": [
+        "schedule-installment"
+      ],
+      "sha256": "89ae59fed0f8ab6aea7ea5bcff0edb798814f8de14360fbb3ce067d7dfab8968",
+      "provenance": "Built-in GPT Image, v3 master; exact prompt and original master retained",
+      "status": "ready"
+    },
+    {
+      "id": "schedule-open-ended-v3",
+      "columns": 1,
+      "rows": 1,
+      "names": [
+        "schedule-open-ended"
+      ],
+      "sha256": "8ed769463ca2fc07e8235d2b5781167780b32af7ae3f2145bb210e0b4367a1dd",
+      "provenance": "Built-in GPT Image, v3 master; exact prompt and original master retained",
+      "status": "ready"
     }
   ],
   "expectedNames": [
@@ -420,6 +453,9 @@
     "bir-form-0619-e",
     "bir-form-1601-eq",
     "bir-croc",
-    "overview"
+    "overview",
+    "schedule-one-time",
+    "schedule-installment",
+    "schedule-open-ended"
   ]
 }

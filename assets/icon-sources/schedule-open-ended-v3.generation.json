@@ -1,0 +1,13 @@
+{
+  "tool": "built-in GPT Image",
+  "size": [
+    1254,
+    1254
+  ],
+  "hasAlpha": true,
+  "sha256": "8ed769463ca2fc07e8235d2b5781167780b32af7ae3f2145bb210e0b4367a1dd",
+  "subjects": [
+    "schedule-open-ended"
+  ],
+  "status": "adopted: open-ended schedule type identity (v3)"
+}

@@ -132,7 +132,10 @@
     "bir-form-0619-e",
     "bir-form-1601-eq",
     "bir-croc",
-    "overview"
+    "overview",
+    "schedule-one-time",
+    "schedule-installment",
+    "schedule-open-ended"
   ],
   "runtime": [
     {
@@ -883,6 +886,21 @@
     {
       "name": "overview",
       "source": "overview",
+      "rotation": 0
+    },
+    {
+      "name": "schedule-one-time",
+      "source": "schedule-one-time",
+      "rotation": 0
+    },
+    {
+      "name": "schedule-installment",
+      "source": "schedule-installment",
+      "rotation": 0
+    },
+    {
+      "name": "schedule-open-ended",
+      "source": "schedule-open-ended",
       "rotation": 0
     }
   ],
