@@ -1,5 +1,15 @@
 # @kahitsan/ksui
 
+## 0.65.0
+
+### Minor Changes
+
+- cd28853: Add the `ScheduleOneTime`, `ScheduleInstallment`, and `ScheduleOpenEnded` brand glyphs (`schedule-one-time`, `schedule-installment`, `schedule-open-ended`) for one-time, finite installment, and open-ended recurring schedules.
+
+### Patch Changes
+
+- 018b955: Use ModalHeader and ModalBody in ResourcePage detail modal so the header divider runs edge-to-edge.
+
 ## 0.64.1
 
 ### Patch Changes
