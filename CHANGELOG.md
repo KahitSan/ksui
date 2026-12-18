@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.67.1
+
+### Patch Changes
+
+- 09bff91: Style the non-admin guidance notice inside `LockedToolField` as a semantic warning alert using `--ks-warning-*` tokens and a borderless warning icon.
+
 ## 0.67.0
 
 ### Minor Changes
