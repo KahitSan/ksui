@@ -25,7 +25,8 @@ import ArchiveRestore from "../../../icons/archive-restore";
 import Pencil from "../../../icons/pencil";
 import SegmentedFilter from "../../base/SegmentedFilter";
 import Button from "../../base/Button";
-import Modal from "../../base/Modal";
+import Modal, { ModalBody } from "../../base/Modal";
+import ModalHeader from "../../base/ModalHeader";
 import DataTable, {
   type DataTableColumn,
   type FetchParams,
@@ -518,88 +519,99 @@ export function ResourcePage<T extends ResourceRow>(
 
       {/* Detail / edit modal */}
       <Show when={detailRow()}>
-        {(row) => (
-          <Modal
-            onClose={() => {
-              setDetailRow(null);
-              setEditing(false);
-            }}
-            size="lg"
-          >
-            <div data-testid={`${spec.testIdPrefix}-detail-modal`}>
-              <div class="flex items-center justify-between mb-6">
-                <h2 class="text-lg font-semibold text-[var(--ks-fg,#ffffff)]">
-                  {editing()
-                    ? spec.labels.editTitle
-                    : String(row()[spec.labels.titleField] ?? "")}
-                </h2>
-                <div class="flex items-center gap-2">
-                  <Show when={!editing() && canEdit()}>
-                    <button
-                      onClick={startEdit}
-                      class="text-[var(--ks-fg-subtle,#71717a)] hover:text-[var(--ks-accent,#fbbf24)] cursor-pointer p-1"
-                      title="Edit"
-                      aria-label="Edit"
-                    >
-                      <Pencil size={16} />
-                    </button>
-                  </Show>
-                  <Show when={!editing() && (row()[spec.softDeleteField] ? canDelete() : canRestore())}>
-                    {row()[spec.softDeleteField] ? (
-                      <button
-                        onClick={() => handleArchive(row().id)}
-                        class="text-[var(--ks-fg-subtle,#71717a)] hover:text-[var(--ks-danger-fg,#f87171)] cursor-pointer p-1"
-                        title="Archive"
-                        aria-label="Archive"
-                      >
-                        <Archive size={16} />
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => handleRestore(row().id)}
-                        class="text-[var(--ks-fg-subtle,#71717a)] hover:text-[var(--ks-success-fg,#34d399)] cursor-pointer p-1"
-                        title="Restore"
-                        aria-label="Restore"
-                      >
-                        <ArchiveRestore size={16} />
-                      </button>
-                    )}
-                  </Show>
-                  <button
-                    onClick={() => {
-                      setDetailRow(null);
-                      setEditing(false);
-                    }}
-                    class="text-[var(--ks-fg-subtle,#71717a)] hover:text-[var(--ks-fg,#ffffff)] cursor-pointer p-1"
-                    aria-label="Close"
-                  >
-                    <X size={20} />
-                  </button>
-                </div>
-              </div>
-              <Show when={!editing() && error()}>
-                <div role="alert" class="mb-4 text-sm text-ks-danger-fg">
-                  {error()}
-                </div>
-              </Show>
-              <Show
-                when={editing()}
-                fallback={<ResourceDetail rows={spec.detail} row={row()} />}
+        {(row) => {
+          const closeDetail = () => {
+            setDetailRow(null);
+            setEditing(false);
+          };
+          return (
+            <Modal onClose={closeDetail} size="lg">
+              <div
+                data-testid={`${spec.testIdPrefix}-detail-modal`}
+                class="flex flex-col min-h-0 overflow-hidden"
               >
-                <ResourceForm
-                  spec={spec}
-                  values={form}
-                  setValue={setValue}
-                  error={error()}
-                  saving={saving()}
-                  submitLabel={spec.labels.editSubmit}
-                  onSubmit={handleUpdate}
-                  onCancel={() => setEditing(false)}
+                <ModalHeader
+                  title={() => (
+                    <div class="flex items-center justify-between gap-2 min-w-0">
+                      <span class="truncate">
+                        {editing()
+                          ? spec.labels.editTitle
+                          : String(row()[spec.labels.titleField] ?? "")}
+                      </span>
+                      <Show
+                        when={
+                          !editing() &&
+                          (canEdit() ||
+                            (row()[spec.softDeleteField] ? canDelete() : canRestore()))
+                        }
+                      >
+                        <div class="flex items-center gap-1 shrink-0">
+                          <Show when={canEdit()}>
+                            <button
+                              type="button"
+                              onClick={startEdit}
+                              class="text-[var(--ks-fg-subtle,#71717a)] hover:text-[var(--ks-accent,#fbbf24)] cursor-pointer p-1"
+                              title="Edit"
+                              aria-label="Edit"
+                            >
+                              <Pencil size={16} />
+                            </button>
+                          </Show>
+                          <Show when={row()[spec.softDeleteField] ? canDelete() : canRestore()}>
+                            {row()[spec.softDeleteField] ? (
+                              <button
+                                type="button"
+                                onClick={() => handleArchive(row().id)}
+                                class="text-[var(--ks-fg-subtle,#71717a)] hover:text-[var(--ks-danger-fg,#f87171)] cursor-pointer p-1"
+                                title="Archive"
+                                aria-label="Archive"
+                              >
+                                <Archive size={16} />
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleRestore(row().id)}
+                                class="text-[var(--ks-fg-subtle,#71717a)] hover:text-[var(--ks-success-fg,#34d399)] cursor-pointer p-1"
+                                title="Restore"
+                                aria-label="Restore"
+                              >
+                                <ArchiveRestore size={16} />
+                              </button>
+                            )}
+                          </Show>
+                        </div>
+                      </Show>
+                    </div>
+                  )}
+                  onClose={closeDetail}
                 />
-              </Show>
-            </div>
-          </Modal>
-        )}
+                <ModalBody>
+                  <Show when={!editing() && error()}>
+                    <div role="alert" class="mb-4 text-sm text-[var(--ks-danger-fg,#f87171)]">
+                      {error()}
+                    </div>
+                  </Show>
+                  <Show
+                    when={editing()}
+                    fallback={<ResourceDetail rows={spec.detail} row={row()} />}
+                  >
+                    <ResourceForm
+                      spec={spec}
+                      values={form}
+                      setValue={setValue}
+                      error={error()}
+                      saving={saving()}
+                      submitLabel={spec.labels.editSubmit}
+                      onSubmit={handleUpdate}
+                      onCancel={() => setEditing(false)}
+                    />
+                  </Show>
+                </ModalBody>
+              </div>
+            </Modal>
+          );
+        }}
       </Show>
     </Show>
   );
