@@ -2,6 +2,7 @@ import { createEffect, createSignal, For, Show, type JSX } from "solid-js";
 import Check from "../../icons/check";
 import ChevronRight from "../../icons/chevron-right";
 import LockKeyhole from "../../icons/lock-keyhole";
+import TriangleAlert from "../../icons/triangle-alert";
 import X from "../../icons/x";
 import { injectCSS } from "../../utils/inject-css";
 import Button from "../base/Button";
@@ -34,7 +35,8 @@ const STYLE_CSS = `
 .ksui-locked-tool__highlights{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:0.5rem;}
 .ksui-locked-tool__highlight{display:flex;align-items:flex-start;gap:0.5rem;font-size:0.8125rem;line-height:1.4;color:var(--ksui-locked-tool-muted,var(--ks-fg-muted,#a1a1aa));}
 .ksui-locked-tool__highlight-icon{flex:none;margin-top:0.125rem;color:var(--ksui-locked-tool-accent,var(--ks-accent,#fbbf24));}
-.ksui-locked-tool__note{margin:0;padding:0.625rem 0.75rem;border:1px solid var(--ks-border-strong,#3f3f46);border-radius:0.5rem;font-size:0.8125rem;line-height:1.45;color:var(--ksui-locked-tool-muted,var(--ks-fg-muted,#a1a1aa));background:color-mix(in srgb,var(--ks-border,rgba(39,39,42,0.5)) 35%,transparent);}
+.ksui-locked-tool__note{display:flex;align-items:flex-start;gap:0.5rem;margin:0;padding:0.625rem 0.75rem;border:1px solid var(--ksui-locked-tool-warning-border,color-mix(in srgb,var(--ks-warning,#f59e0b) 35%,transparent));border-radius:0.5rem;font-size:0.8125rem;line-height:1.45;color:var(--ksui-locked-tool-warning-fg,var(--ks-warning-fg,#fbbf24));background:var(--ksui-locked-tool-warning-bg,color-mix(in srgb,var(--ks-warning,#f59e0b) 10%,transparent));}
+.ksui-locked-tool__note-icon{flex:none;margin-top:0.125rem;color:var(--ksui-locked-tool-warning-fg,var(--ks-warning-fg,#fbbf24));}
 @media (prefers-reduced-motion:reduce){.ksui-locked-tool,.ksui-locked-tool__cue-arrow,.ksui-locked-tool__dismiss{transition:none;}.ksui-locked-tool__trigger:hover .ksui-locked-tool__cue-arrow,.ksui-locked-tool__trigger:focus-visible .ksui-locked-tool__cue-arrow{transform:none;}}
 `;
 
@@ -217,9 +219,15 @@ export default function LockedToolField(props: LockedToolFieldProps): JSX.Elemen
               </ul>
             </Show>
             <Show when={!props.canEnable}>
-              <p class="ksui-locked-tool__note" role="note" data-testid={`${baseId()}-non-admin-hint`}>
-                {props.nonAdminHint ?? "Ask an administrator to turn on this feature."}
-              </p>
+              <div
+                class="ksui-locked-tool__note"
+                role="status"
+                data-tone="warning"
+                data-testid={`${baseId()}-non-admin-hint`}
+              >
+                <TriangleAlert size={15} class="ksui-locked-tool__note-icon" aria-hidden="true" />
+                <span>{props.nonAdminHint ?? "Ask an administrator to turn on this feature."}</span>
+              </div>
             </Show>
           </ModalBody>
           <ModalFooter>

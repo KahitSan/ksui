@@ -148,9 +148,10 @@ describe("LockedToolField", () => {
 
     fireEvent.click(screen.getByTestId("locked-vendors-trigger"));
 
-    expect(screen.getByTestId("locked-vendors-non-admin-hint").textContent).toContain(
-      "Ask an administrator to turn on Vendors."
-    );
+    const hint = screen.getByTestId("locked-vendors-non-admin-hint");
+    expect(hint.getAttribute("data-tone")).toBe("warning");
+    expect(hint.textContent).toContain("Ask an administrator to turn on Vendors.");
+    expect(hint.querySelector("svg")).not.toBeNull();
     expect(screen.queryByTestId("locked-vendors-enable")).toBeNull();
   });
 
