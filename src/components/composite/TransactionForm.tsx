@@ -7,7 +7,7 @@
 // advanced-fields toggle entirely, for a caller that locks `category` to one
 // value and never needs EWT/sharing (e.g. a "record my own expense" surface).
 
-import { batch, createEffect, createSignal, Show, For } from "solid-js";
+import { batch, createEffect, createSignal, Show, For, type JSX } from "solid-js";
 import X from "../../icons/x";
 import Upload from "../../icons/upload";
 import FileIcon from "../../icons/file";
@@ -316,6 +316,10 @@ export interface TransactionFormProps {
    *  EWT/sharing (e.g. a "record my own expense" surface). */
   simpleMode?: boolean;
   layout?: "default" | "compact";
+  /** Optional slot rendered in place of the account picker when accounts are disabled. */
+  accountsFallback?: () => JSX.Element;
+  /** Optional slot rendered in place of the counterparty picker when that module is disabled. */
+  payeeFallback?: () => JSX.Element;
 }
 
 export default function TransactionForm(props: TransactionFormProps) {
@@ -382,7 +386,7 @@ export default function TransactionForm(props: TransactionFormProps) {
   // saved row does not, so load it before deciding what to show.
   createEffect(() => {
     const sel = selectedPayee();
-    if (!props.setPayeeTin || !sel || sel.tin !== undefined) return;
+    if (props.payeeFallback || !props.setPayeeTin || !sel || sel.tin !== undefined) return;
     const id = sel.id;
     loadPayee(id)
       .then((rec) => {
@@ -767,42 +771,47 @@ export default function TransactionForm(props: TransactionFormProps) {
           </div>
 
           <Show when={catConfig().showPayee}>
-            <div class="grid grid-cols-2 gap-4">
-              <FormField label={catConfig().payeeLabel!}>
-                <ComboBox<PayeeOption>
-                  testIdPrefix="form-payee-picker"
-                  selected={selectedPayee()}
-                  selectedName={props.payee}
-                  search={(q) =>
-                    searchPayees(
-                      q,
-                      props.category === "sale" ? "customer" : "vendor"
-                    )
-                  }
-                  onCreate={(name) =>
-                    createPayee(
-                      name,
-                      props.category === "sale" ? "customer" : "vendor"
-                    )
-                  }
-                  idOf={(p) => p.id}
-                  labelOf={(p) => p.name}
-                  secondaryOf={payeeSecondary}
-                  icon={Store}
-                  noun="payee"
-                  placeholder={catConfig().payeePlaceholder!}
-                  onChange={(p) =>
-                    // One batch so the sync effect never sees the new name with the old id.
-                    batch(() => {
-                      setSelectedPayee(p);
-                      props.setPayee(p ? p.name : "");
-                      props.setPayeeId(p ? p.id : null);
-                      props.setPayeeTin?.("");
-                      props.setPayeeAddress?.("");
-                    })
-                  }
-                />
-              </FormField>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Show
+                when={!props.payeeFallback}
+                fallback={props.payeeFallback?.()}
+              >
+                <FormField label={catConfig().payeeLabel!}>
+                  <ComboBox<PayeeOption>
+                    testIdPrefix="form-payee-picker"
+                    selected={selectedPayee()}
+                    selectedName={props.payee}
+                    search={(q) =>
+                      searchPayees(
+                        q,
+                        props.category === "sale" ? "customer" : "vendor"
+                      )
+                    }
+                    onCreate={(name) =>
+                      createPayee(
+                        name,
+                        props.category === "sale" ? "customer" : "vendor"
+                      )
+                    }
+                    idOf={(p) => p.id}
+                    labelOf={(p) => p.name}
+                    secondaryOf={payeeSecondary}
+                    icon={Store}
+                    noun="payee"
+                    placeholder={catConfig().payeePlaceholder!}
+                    onChange={(p) =>
+                      // One batch so the sync effect never sees the new name with the old id.
+                      batch(() => {
+                        setSelectedPayee(p);
+                        props.setPayee(p ? p.name : "");
+                        props.setPayeeId(p ? p.id : null);
+                        props.setPayeeTin?.("");
+                        props.setPayeeAddress?.("");
+                      })
+                    }
+                  />
+                </FormField>
+              </Show>
               <FormField label={props.category === "sale" ? "Invoice ID" : "Receipt / Ref #"}>
                 <input
                   type="text"
@@ -954,6 +963,7 @@ export default function TransactionForm(props: TransactionFormProps) {
             transferFeeAmount={props.transferFeeAmount}
             transferFeeEnabled={props.transferFeeEnabled}
             allowTransferFee={props.allowTransferFee}
+            accountsFallback={props.accountsFallback}
           />
           </div>
 
