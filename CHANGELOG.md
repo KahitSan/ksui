@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.64.1
+
+### Patch Changes
+
+- 12a94e9: Portal `Modal` dialog and sheet overlays to `document.body` so parent DOM reconciliation never evicts an open `<dialog>` from the top layer or clips backdrop dim/blur, and add a leading danger icon and `--ks-danger-border` fallback to `FormErrorBanner`.
+
 ## 0.64.0
 
 ### Minor Changes
