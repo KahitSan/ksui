@@ -85,7 +85,7 @@ recognized as exclusions.
   rgba(0,0,0,0.4)`) don't match any `--ks-shadow-*` token as a whole value
   (rule 5); every surface/border/text color feeding these rules is already
   tokenized.
-- `src/components/base/Modal.tsx:48-50` — the dialog/sheet card box-shadow
+- `src/components/base/Modal.tsx:49-51` — the dialog/sheet card box-shadow
   (`0 25px 50px -12px rgba(0,0,0,0.6)`, both the sheet and dialog variants)
   doesn't match any `--ks-shadow-*` token as a whole value (rule 5); the
   backdrop scrim on the same block is tokenized (`--ks-overlay`).

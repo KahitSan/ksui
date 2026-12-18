@@ -1,4 +1,5 @@
 import { Show, type JSX } from "solid-js";
+import AlertCircle from "../../icons/alert-circle";
 
 interface FormErrorBannerProps {
   /** The error message to display. When falsy (null / undefined / empty
@@ -10,17 +11,17 @@ interface FormErrorBannerProps {
   class?: string;
 }
 
-// Standard form error banner: the red role="alert" box that nearly every
-// create/edit modal hand-rolls. Self-guarding — it renders nothing when the
-// message is falsy, so a surrounding <Show> is unnecessary.
+// Standard form error banner: bordered semantic alert with leading danger icon.
+// Self-guarding — renders nothing when message is falsy, so callers skip <Show>.
 export default function FormErrorBanner(props: FormErrorBannerProps): JSX.Element {
   return (
     <Show when={props.message}>
       <div
         role="alert"
-        class={`rounded-md border border-[var(--ks-danger,#ef4444)]/30 bg-[var(--ks-danger-bg,rgba(239,68,68,0.12))] px-3 py-2 text-xs text-[var(--ks-danger-fg,#f87171)] ${props.class ?? ""}`}
+        class={`flex items-start gap-2 rounded-md border border-[var(--ks-danger-border,color-mix(in_srgb,var(--ks-danger,#ef4444)_35%,transparent))] bg-[var(--ks-danger-bg,rgba(239,68,68,0.12))] px-3 py-2 text-xs text-[var(--ks-danger-fg,#f87171)] ${props.class ?? ""}`}
       >
-        {props.message}
+        <AlertCircle size={15} class="mt-0.5 shrink-0" aria-hidden="true" />
+        <span>{props.message}</span>
       </div>
     </Show>
   );
