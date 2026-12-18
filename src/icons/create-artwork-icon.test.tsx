@@ -2,6 +2,8 @@ import { cleanup, render } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
 import { afterEach, describe, expect, it } from "vitest";
 import { createArtworkIcon } from "./create-artwork-icon";
+import { ScheduleInstallment, ScheduleOneTime, ScheduleOpenEnded } from "./index";
+import { isIconName, loadIcon } from "./registry";
 
 const regular = "data:image/png;base64,regular";
 const bold = "data:image/png;base64,bold";
@@ -119,5 +121,24 @@ describe("original artwork icon contract", () => {
         (rect) => rect.getAttribute("fill") === "inherit"
       )
     ).toBe(true);
+  });
+
+  it("exports and registers schedule-type brand glyphs as vector artwork", async () => {
+    const cases = [
+      ["schedule-one-time", ScheduleOneTime, "One-time"],
+      ["schedule-installment", ScheduleInstallment, "Installment"],
+      ["schedule-open-ended", ScheduleOpenEnded, "Open-ended"],
+    ] as const;
+
+    for (const [name, Component, label] of cases) {
+      expect(isIconName(name)).toBe(true);
+      const loaded = await loadIcon(name);
+      expect(loaded).toBe(Component);
+      const view = render(() => <Component size={20} title={label} />);
+      const svg = view.getByRole("img", { name: label });
+      expect(svg.getAttribute("width")).toBe("20");
+      expect(view.container.querySelector("path")?.getAttribute("fill")).toBe("currentColor");
+      cleanup();
+    }
   });
 });
