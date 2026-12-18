@@ -1,5 +1,16 @@
 # @kahitsan/ksui
 
+## 0.64.0
+
+### Minor Changes
+
+- 808dae0: Add calm neutral `RolePill` base component with optional 6px dot and remove action, and add `renderBadge` prop to `BadgeSelect`.
+- 514769a: Extend `uploadPendingFiles()` with an optional `onFileError` callback and export `uploadPendingFilesDetailed()` + `UploadFileFailure` so callers can inspect structured server error payloads (such as 409 quota responses) without breaking existing `string[]` callers.
+
+### Patch Changes
+
+- 97f7ddd: Use consistent default StatusPill styling (instead of solid) in ResourcePage status cells.
+
 ## 0.63.0
 
 ### Minor Changes
