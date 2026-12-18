@@ -304,3 +304,47 @@ describe("ResourcePage waiting rows show what the person entered", () => {
     }
   });
 });
+
+describe("ResourcePage status pill visibility", () => {
+  const WITH_STATUS: ResourceUiSpec = {
+    ...SPEC,
+    columns: [
+      { key: "name", title: "Name", render: { type: "title" } },
+      {
+        key: "archived",
+        title: "Status",
+        render: {
+          type: "status",
+          active: { label: "Active", tone: "success" },
+          inactive: { label: "Archived", tone: "neutral" },
+        },
+      },
+    ],
+    filters: [
+      {
+        type: "segmented",
+        param: "status",
+        options: ["active", "archived", "all"],
+        default: "active",
+        testIdPrefix: "res-status",
+      },
+    ],
+  };
+
+  it("renders status cells with uniform default StatusPill weight across active and archived rows", async () => {
+    const fetchImpl = fetchFor([ACTIVE, ARCHIVED]);
+    render(() => (
+      <ResourcePage
+        spec={WITH_STATUS}
+        host={host(() => true)}
+        fetchImpl={fetchImpl}
+      />
+    ));
+    expect(await screen.findByText("Active resource")).toBeTruthy();
+    const activePill = screen.getByText("Active", { selector: "span" });
+    const archivedPill = screen.getByText("Archived", { selector: "span" });
+    expect(activePill.className).toContain("--ks-success-bg");
+    expect(activePill.className).not.toContain("/20");
+    expect(archivedPill.className).toContain("--ks-surface-raised");
+  });
+});
