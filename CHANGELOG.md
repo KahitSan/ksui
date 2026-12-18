@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.67.0
+
+### Minor Changes
+
+- 4f6d2ab: Fix vertical spacing inside `LockedToolField` preview dialog with self-contained flex gap styles and add `previewMedia` slot for flush looping demo media.
+
 ## 0.66.0
 
 ### Minor Changes
