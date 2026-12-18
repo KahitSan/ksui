@@ -2,8 +2,14 @@
 // search to it, so these assert the request contract as well as the rendering.
 import { describe, expect, it, vi } from "vitest";
 import { createSignal } from "solid-js";
-import { fireEvent, render, waitFor } from "@solidjs/testing-library";
+import { fireEvent, render as solidRender, screen, waitFor } from "@solidjs/testing-library";
 import VoucherPicker, { type VoucherOption } from "./VoucherPicker";
+
+// Modal portals to document.body, so query the full document via screen.
+const render = (ui: Parameters<typeof solidRender>[0]) => {
+  solidRender(ui);
+  return screen;
+};
 
 /** Captures every requested URL and serves pages out of `rows`. */
 function mockPagedFetch(rows: VoucherOption[]) {

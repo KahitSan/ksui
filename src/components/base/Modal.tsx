@@ -16,6 +16,7 @@
 // document.body still compose above the backdrop via z-index.
 
 import { JSX, onCleanup, onMount, splitProps } from "solid-js";
+import { Portal } from "solid-js/web";
 import { autoFocusOnMount, lockPullToRefresh, unlockPullToRefresh, useFocusTrap } from "../../utils/dom";
 import { injectCSS } from "../../utils/inject-css";
 import { ModalLayerProvider } from "../../utils/modal-layer";
@@ -171,29 +172,31 @@ function DialogModal(local: LocalProps): JSX.Element {
   };
 
   return (
-    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
-    <dialog
-      ref={dialogEl}
-      aria-modal="true"
-      aria-label={local.ariaLabel}
-      onCancel={handleCancel}
-      onClick={handleBackdropClick}
-      class="ksui-modal-dialog"
-    >
-      <div
-        ref={(el) => {
-          autoFocusOnMount(el);
-          onCleanup(useFocusTrap(el));
-        }}
-        class={`ksui-modal-card${local.tone === "danger" ? " danger" : ""}${local.padding === "none" ? " ksui-modal-card--flush" : ""}`}
-        style={{ "max-width": SIZE_MAX_WIDTH[local.size ?? "lg"] }}
+    <Portal>
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */}
+      <dialog
+        ref={dialogEl}
+        aria-modal="true"
+        aria-label={local.ariaLabel}
+        onCancel={handleCancel}
+        onClick={handleBackdropClick}
+        class="ksui-modal-dialog"
       >
-        {/* Value is a closure over dialogEl, not its value at Provider-creation
-            time — dialogEl is still undefined here (ref hasn't fired yet), but
-            every popover reads this accessor lazily, well after mount. */}
-        <ModalLayerProvider value={() => dialogEl ?? null}>{local.children}</ModalLayerProvider>
-      </div>
-    </dialog>
+        <div
+          ref={(el) => {
+            autoFocusOnMount(el);
+            onCleanup(useFocusTrap(el));
+          }}
+          class={`ksui-modal-card${local.tone === "danger" ? " danger" : ""}${local.padding === "none" ? " ksui-modal-card--flush" : ""}`}
+          style={{ "max-width": SIZE_MAX_WIDTH[local.size ?? "lg"] }}
+        >
+          {/* Value is a closure over dialogEl, not its value at Provider-creation
+              time — dialogEl is still undefined here (ref hasn't fired yet), but
+              every popover reads this accessor lazily, well after mount. */}
+          <ModalLayerProvider value={() => dialogEl ?? null}>{local.children}</ModalLayerProvider>
+        </div>
+      </dialog>
+    </Portal>
   );
 }
 
@@ -236,23 +239,25 @@ function SheetModal(local: LocalProps, size?: ModalSize): JSX.Element {
   // ModalLayerContext value is already ambient (an outer DialogModal's
   // dialogEl if nested inside one, otherwise the default null/document.body).
   return (
-    <div ref={overlayEl} class="ksui-modal-sheet-overlay">
-      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
-      <div class="ksui-modal-sheet-backdrop" onClick={handleBackdropClick} />
-      <div
-        ref={(el) => {
-          autoFocusOnMount(el);
-          onCleanup(useFocusTrap(el));
-        }}
-        role="dialog"
-        aria-modal="true"
-        aria-label={local.ariaLabel}
-        class={`ksui-modal-sheet-card${local.tone === "danger" ? " danger" : ""}`}
-        style={{ "max-width": SIZE_MAX_WIDTH[size ?? "3xl"] }}
-      >
-        {local.children}
+    <Portal>
+      <div ref={overlayEl} class="ksui-modal-sheet-overlay">
+        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+        <div class="ksui-modal-sheet-backdrop" onClick={handleBackdropClick} />
+        <div
+          ref={(el) => {
+            autoFocusOnMount(el);
+            onCleanup(useFocusTrap(el));
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={local.ariaLabel}
+          class={`ksui-modal-sheet-card${local.tone === "danger" ? " danger" : ""}`}
+          style={{ "max-width": SIZE_MAX_WIDTH[size ?? "3xl"] }}
+        >
+          {local.children}
+        </div>
       </div>
-    </div>
+    </Portal>
   );
 }
 

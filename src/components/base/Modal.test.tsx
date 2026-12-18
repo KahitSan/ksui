@@ -14,13 +14,14 @@ import ModalHeader from "./ModalHeader";
 // `<Show when={...}>` to control visibility (same pattern the plugins use).
 
 describe("Modal", () => {
-  it("renders children inside a dialog", () => {
+  it("renders children inside a dialog portaled to document.body", () => {
     const { container } = render(() => (
       <Modal onClose={() => {}}>
         <p>modal content</p>
       </Modal>
     ));
-    const dialog = container.querySelector("dialog");
+    expect(container.querySelector("dialog")).toBeNull();
+    const dialog = document.body.querySelector("dialog");
     expect(dialog).not.toBeNull();
     expect(dialog!.getAttribute("aria-modal")).toBe("true");
     expect(dialog!.textContent).toContain("modal content");
@@ -28,45 +29,45 @@ describe("Modal", () => {
 
   it("calls onClose when Escape is pressed (dismissable by default)", () => {
     const onClose = vi.fn();
-    const { container } = render(() => (
+    render(() => (
       <Modal onClose={onClose}>
         <p>content</p>
       </Modal>
     ));
-    const dialog = container.querySelector("dialog")!;
+    const dialog = document.body.querySelector("dialog")!;
     dialog.dispatchEvent(new KeyboardEvent("cancel", { bubbles: true }));
     expect(onClose).toHaveBeenCalledOnce();
   });
 
   it("does NOT call onClose when dismissable=false", () => {
     const onClose = vi.fn();
-    const { container } = render(() => (
+    render(() => (
       <Modal onClose={onClose} dismissable={false}>
         <p>content</p>
       </Modal>
     ));
-    const dialog = container.querySelector("dialog")!;
+    const dialog = document.body.querySelector("dialog")!;
     dialog.dispatchEvent(new KeyboardEvent("cancel", { bubbles: true }));
     expect(onClose).not.toHaveBeenCalled();
   });
 
   it("sets the requested size as max-width on the card", () => {
-    const { container } = render(() => (
+    render(() => (
       <Modal onClose={() => {}} size="sm">
         <p>sized</p>
       </Modal>
     ));
-    const card = container.querySelector(".ksui-modal-card")!;
+    const card = document.body.querySelector(".ksui-modal-card")!;
     expect(card.getAttribute("style")).toContain("max-width");
   });
 
   it("applies danger tone class when tone='danger'", () => {
-    const { container } = render(() => (
+    render(() => (
       <Modal onClose={() => {}} tone="danger">
         <p>danger</p>
       </Modal>
     ));
-    const card = container.querySelector(".ksui-modal-card")!;
+    const card = document.body.querySelector(".ksui-modal-card")!;
     expect(card.className).toContain("danger");
   });
 
@@ -102,14 +103,14 @@ describe("Modal", () => {
     it("leaves Escape to a dialog opened on top of it", () => {
       const onSheetClose = vi.fn();
       const onDialogClose = vi.fn();
-      const { container } = render(() => (
+      render(() => (
         <Modal variant="sheet" onClose={onSheetClose}>
           <Modal onClose={onDialogClose}>
             <button type="button">inside</button>
           </Modal>
         </Modal>
       ));
-      const dialog = container.querySelector("dialog")!;
+      const dialog = document.body.querySelector("dialog")!;
       expect(dialog.open).toBe(true);
 
       // A browser delivers Escape as keydown (bubbling to window) and then
@@ -138,16 +139,16 @@ describe("Modal", () => {
   });
 
   it("passes checkPattern for a labeled modal dialog", async () => {
-    const { container } = render(() => (
+    render(() => (
       <Modal onClose={() => {}} ariaLabel="Confirm action">
         <p>modal content</p>
       </Modal>
     ));
-    await checkPattern(container, "dialog");
+    await checkPattern(document.body, "dialog");
   });
 
   it("renders ModalBody and ModalFooter with shared spacing classes and flush card option", async () => {
-    const { container } = render(() => (
+    render(() => (
       <Modal onClose={() => {}} ariaLabel="Structured dialog" padding="none">
         <ModalHeader title="Record payments" onClose={() => {}} />
         <ModalBody data-testid="structured-body" class="space-y-4">
@@ -159,14 +160,14 @@ describe("Modal", () => {
         </ModalFooter>
       </Modal>
     ));
-    const card = container.querySelector(".ksui-modal-card")!;
+    const card = document.body.querySelector(".ksui-modal-card")!;
     expect(card.classList.contains("ksui-modal-card--flush")).toBe(true);
-    const body = container.querySelector("[data-testid='structured-body']")!;
+    const body = document.body.querySelector("[data-testid='structured-body']")!;
     expect(body.classList.contains("ksui-modal-body")).toBe(true);
     expect(body.classList.contains("space-y-4")).toBe(true);
-    const footer = container.querySelector("[data-testid='structured-footer']")!;
+    const footer = document.body.querySelector("[data-testid='structured-footer']")!;
     expect(footer.tagName).toBe("FOOTER");
     expect(footer.classList.contains("ksui-modal-footer")).toBe(true);
-    await checkPattern(container, "dialog");
+    await checkPattern(document.body, "dialog");
   });
 });
