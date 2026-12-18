@@ -27,7 +27,9 @@ const STYLE_CSS = `
 .ksui-locked-tool__dismiss{flex:none;align-self:flex-start;margin:0.375rem 0.375rem 0 0;width:1.75rem;height:1.75rem;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:0.375rem;background:transparent;color:var(--ksui-locked-tool-muted,var(--ks-fg-muted,#a1a1aa));cursor:pointer;transition:color .15s ease,background-color .15s ease;}
 .ksui-locked-tool__dismiss:hover{color:var(--ksui-locked-tool-fg,var(--ks-fg,#ffffff));background:color-mix(in srgb,var(--ks-border,rgba(39,39,42,0.5)) 55%,transparent);}
 .ksui-locked-tool__dismiss:focus-visible{outline:2px solid var(--ksui-locked-tool-focus,var(--ks-focus-ring,#c9a961));outline-offset:1px;}
+.ksui-locked-tool__dialog-body{display:flex;flex-direction:column;gap:1rem;}
 .ksui-locked-tool__preview-benefit{margin:0;font-size:0.875rem;line-height:1.5;color:var(--ksui-locked-tool-fg,var(--ks-fg,#ffffff));}
+.ksui-locked-tool__preview-media{overflow:hidden;border:1px solid var(--ks-border,rgba(39,39,42,0.5));border-radius:0.5rem;background:var(--ks-overlay-surface,#18181b);line-height:0;}
 .ksui-locked-tool__preview-stage{border:1px solid var(--ks-border,rgba(39,39,42,0.5));border-radius:0.5rem;padding:0.75rem;background:var(--ks-overlay-surface,#18181b);}
 .ksui-locked-tool__highlights{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:0.5rem;}
 .ksui-locked-tool__highlight{display:flex;align-items:flex-start;gap:0.5rem;font-size:0.8125rem;line-height:1.4;color:var(--ksui-locked-tool-muted,var(--ks-fg-muted,#a1a1aa));}
@@ -63,6 +65,8 @@ export interface LockedToolFieldProps {
   benefit: string;
   /** Optional custom borderless icon renderer (defaults to LockKeyhole). */
   icon?: () => JSX.Element;
+  /** Optional flush media slot (e.g. looping demo video + poster) rendered inside the preview dialog. */
+  previewMedia?: () => JSX.Element;
   /** Optional compact preview block rendered inside the preview dialog. */
   preview?: () => JSX.Element;
   /** Optional bulleted highlights shown in the preview dialog. */
@@ -187,9 +191,14 @@ export default function LockedToolField(props: LockedToolFieldProps): JSX.Elemen
           ariaLabel={`${props.toolName} preview`}
         >
           <ModalHeader title={`Unlock ${props.toolName}`} onClose={close} />
-          <ModalBody class="space-y-4" data-testid={`${baseId()}-dialog-body`}>
+          <ModalBody class="ksui-locked-tool__dialog-body" data-testid={`${baseId()}-dialog-body`}>
             <FormErrorBanner message={enableError()} />
             <p class="ksui-locked-tool__preview-benefit">{props.benefit}</p>
+            <Show when={props.previewMedia}>
+              <div class="ksui-locked-tool__preview-media" data-testid={`${baseId()}-preview-media`}>
+                {props.previewMedia!()}
+              </div>
+            </Show>
             <Show when={props.preview}>
               <div class="ksui-locked-tool__preview-stage" data-testid={`${baseId()}-preview`}>
                 {props.preview!()}
