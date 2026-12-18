@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.66.0
+
+### Minor Changes
+
+- c3e2d99: Add `LockedToolField` reusable component for optional disabled modules with preview dialog and persistent dismissal, and add `accountsFallback` and `payeeFallback` render-slot props to `TransactionForm`.
+
 ## 0.65.0
 
 ### Minor Changes
