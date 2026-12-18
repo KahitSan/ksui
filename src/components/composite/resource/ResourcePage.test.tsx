@@ -331,7 +331,7 @@ describe("ResourcePage status pill visibility", () => {
     ],
   };
 
-  it("omits redundant active status pills when filtered to active and shows them on all", async () => {
+  it("renders status cells with uniform default StatusPill weight across active and archived rows", async () => {
     const fetchImpl = fetchFor([ACTIVE, ARCHIVED]);
     render(() => (
       <ResourcePage
@@ -341,13 +341,10 @@ describe("ResourcePage status pill visibility", () => {
       />
     ));
     expect(await screen.findByText("Active resource")).toBeTruthy();
-    // Active filter is selected by default: active row omits pill, archived exception still shows.
-    expect(screen.queryByText("Active", { selector: "span" })).toBeNull();
-    expect(screen.getByText("Archived", { selector: "span" })).toBeTruthy();
-
-    // Switching to "all" restores the active status pill.
-    fireEvent.click(screen.getByTestId("res-status-all"));
-    expect(await screen.findByText("Active", { selector: "span" })).toBeTruthy();
-    expect(screen.getByText("Archived", { selector: "span" })).toBeTruthy();
+    const activePill = screen.getByText("Active", { selector: "span" });
+    const archivedPill = screen.getByText("Archived", { selector: "span" });
+    expect(activePill.className).toContain("--ks-success-bg");
+    expect(activePill.className).not.toContain("/20");
+    expect(archivedPill.className).toContain("--ks-surface-raised");
   });
 });
