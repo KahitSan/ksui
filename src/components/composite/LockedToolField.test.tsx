@@ -119,6 +119,9 @@ describe("LockedToolField", () => {
     expect(dialog).not.toBeNull();
     await checkPattern(dialog!, "dialog");
 
+    expect(screen.getByTestId("locked-accounts-dialog-body").className).toContain(
+      "ksui-locked-tool__dialog-body"
+    );
     expect(screen.getByTestId("mini-preview")).toBeTruthy();
     expect(screen.queryByTestId("locked-accounts-non-admin-hint")).toBeNull();
 
