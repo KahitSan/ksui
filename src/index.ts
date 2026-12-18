@@ -60,6 +60,7 @@ export { default as BarChart, type BarChartProps, type BarChartPoint } from "./c
 // Plugin reusability backlog: atoms migrated from per-plugin copies into the
 // single canonical package.
 export { default as OfflinePending, type OfflinePendingProps, type PendingChange } from "./components/composite/OfflinePending";
+export { default as LockedToolField, type LockedToolFieldProps } from "./components/composite/LockedToolField";
 export { default as PendingBadge } from "./components/composite/PendingBadge";
 export { default as SyncStatusIcon, syncStateOf, type SyncState, type SyncStatusIconProps } from "./components/base/SyncStatusIcon";
 export { createPendingChanges, pendingByRef, pendingCreates } from "./components/composite/pending-changes";

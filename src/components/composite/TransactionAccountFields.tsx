@@ -1,4 +1,4 @@
-import { Show } from "solid-js";
+import { Show, type JSX } from "solid-js";
 import type { PaymentAccountOption } from "./PaymentAccountPicker";
 import FormField from "../base/FormField";
 import AccountRadioPicker from "./AccountRadioPicker";
@@ -23,6 +23,8 @@ export interface TransactionAccountFieldsProps {
   transferFeeAmount: string;
   transferFeeEnabled: boolean;
   allowTransferFee: boolean;
+  /** Optional replacement rendered instead of the account picker (e.g. a locked-feature prompt). */
+  accountsFallback?: () => JSX.Element;
 }
 
 /**
@@ -33,8 +35,9 @@ export interface TransactionAccountFieldsProps {
  */
 export default function TransactionAccountFields(props: TransactionAccountFieldsProps) {
   return (
-    <Show
-      when={props.showSecondAccount}
+    <Show when={!props.accountsFallback} fallback={props.accountsFallback?.()}>
+      <Show
+        when={props.showSecondAccount}
       fallback={
         <FormField label={props.accountLabel}>
           <AccountRadioPicker
@@ -73,6 +76,7 @@ export default function TransactionAccountFields(props: TransactionAccountFields
         feeAmount={props.transferFeeAmount}
         feeEnabled={props.transferFeeEnabled && props.allowTransferFee}
       />
+      </Show>
     </Show>
   );
 }
