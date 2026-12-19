@@ -716,7 +716,7 @@ export default function VoucherPicker(props: VoucherPickerProps): JSX.Element {
                   data-testid="voucher-picker-confirm"
                   onClick={confirm}
                   disabled={draft()?.id === props.selected?.id}
-                  class="px-4 py-2 rounded-lg text-sm font-medium bg-[var(--ks-primary,#c9a961)] text-[var(--ks-fg-on-accent,#0a0a0a)] hover:opacity-90 transition-opacity cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                  class="px-4 py-2 rounded-lg text-sm font-medium bg-[var(--ks-primary,#c9a961)] text-[var(--ks-fg-on-primary,#0a0a0a)] hover:opacity-90 transition-opacity cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <Show when={props.selected} fallback="Apply voucher">
                     <Show when={draft()} fallback="Remove voucher">
@@ -759,7 +759,7 @@ export default function VoucherPicker(props: VoucherPickerProps): JSX.Element {
                 type="button"
                 data-testid="voucher-picker-description-close"
                 onClick={() => setDescOpen(false)}
-                class="px-4 py-2 rounded-lg text-sm font-medium bg-[var(--ks-primary,#c9a961)] text-[var(--ks-fg-on-accent,#0a0a0a)] hover:opacity-90 transition-opacity cursor-pointer"
+                class="px-4 py-2 rounded-lg text-sm font-medium bg-[var(--ks-primary,#c9a961)] text-[var(--ks-fg-on-primary,#0a0a0a)] hover:opacity-90 transition-opacity cursor-pointer"
               >
                 Close
               </button>

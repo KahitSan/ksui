@@ -199,7 +199,7 @@ interface ScenarioConfig {
 const SCENARIO_CONFIGS: Record<Scenario, ScenarioConfig> = {
   [SCENARIO_COUNTDOWN_TO_START]: {
     position: "right",
-    colorClass: "border border-blue-600/60 text-blue-400 hover:border-blue-500",
+    colorClass: "border border-[color-mix(in_srgb,var(--ks-info,#38bdf8)_60%,transparent)] text-[var(--ks-info-fg,#7dd3fc)] hover:border-[var(--ks-info,#38bdf8)]",
     // Active board card uses this to read "[icon] 4h total · Starts in
     // <countdown>" so the cashier sees both the package total and that
     // the rental is a future booking, not an in-progress one.
@@ -209,14 +209,14 @@ const SCENARIO_CONFIGS: Record<Scenario, ScenarioConfig> = {
   },
   [SCENARIO_OPEN_TIMER]: {
     position: "left",
-    colorClass: "border border-green-600/60 text-green-400 hover:border-green-500",
+    colorClass: "border border-[color-mix(in_srgb,var(--ks-success,#10b981)_60%,transparent)] text-[var(--ks-success-fg,#34d399)] hover:border-[var(--ks-success,#10b981)]",
     label: "Open time",
     hidePercentage: true,
     shimmer: true,
   },
   [SCENARIO_OVERDUE]: {
     position: "left",
-    colorClass: "border border-purple-600/60 text-purple-400 hover:border-purple-500",
+    colorClass: "border border-[color-mix(in_srgb,var(--ks-accent,#fbbf24)_60%,transparent)] text-[var(--ks-accent,#fbbf24)] hover:border-[var(--ks-accent-hover,#fcd34d)]",
     label: "Overdue",
     hidePercentage: false,
     shimmer: false,
@@ -237,9 +237,9 @@ const SCENARIO_CONFIGS: Record<Scenario, ScenarioConfig> = {
   },
 };
 
-const COLOR_GREEN = "border border-green-600/60 text-green-400 hover:border-green-500";
+const COLOR_GREEN = "border border-[color-mix(in_srgb,var(--ks-success,#10b981)_60%,transparent)] text-[var(--ks-success-fg,#34d399)] hover:border-[var(--ks-success,#10b981)]";
 const COLOR_AMBER = "border border-[color-mix(in_srgb,var(--ks-accent,#fbbf24)_60%,transparent)] text-[var(--ks-accent,#fbbf24)] hover:border-[var(--ks-accent-hover,#fcd34d)]";
-const COLOR_RED = "border border-red-600/60 text-[var(--ks-danger-fg,#f87171)] hover:border-[var(--ks-danger,#ef4444)]";
+const COLOR_RED = "border border-[color-mix(in_srgb,var(--ks-danger,#ef4444)_60%,transparent)] text-[var(--ks-danger-fg,#f87171)] hover:border-[var(--ks-danger,#ef4444)]";
 
 const LiveTimer: Component<LiveTimerProps> = (props) => {
   const [local, others] = splitProps(props, [
