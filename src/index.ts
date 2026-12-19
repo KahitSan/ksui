@@ -197,8 +197,16 @@ export type {
   TransactionShareableRole,
   TransactionAttachment,
 } from "./components/composite/TransactionForm";
-export { default as FormAdvancedSection } from "./components/composite/FormAdvancedSection";
-export type { FormAdvancedSectionProps } from "./components/composite/FormAdvancedSection";
+export {
+  default as FormAdvancedSection,
+  computeTaxBreakdown,
+  EWT_QUICK_RATES,
+} from "./components/composite/FormAdvancedSection";
+export type {
+  FormAdvancedSectionProps,
+  TaxBreakdown,
+  TaxSnapshot,
+} from "./components/composite/FormAdvancedSection";
 export { default as SalesBodyEditor } from "./components/composite/SalesBodyEditor";
 export type { SalesLine, SalesBodyEditorProps } from "./components/composite/SalesBodyEditor";
 export { default as TransferFeeChip } from "./components/composite/TransferFeeChip";

@@ -27,6 +27,8 @@ export interface SegmentedFilterProps {
   ariaLabel?: string;
   /** Keep long rows reachable on narrow screens with horizontal scrolling. */
   scrollable?: boolean;
+  /** Stretch the row to fill its container with equal-width segments. */
+  fullWidth?: boolean;
 }
 
 // A rounded bordered row of segment buttons with one active at a time.
@@ -89,7 +91,7 @@ export default function SegmentedFilter(props: SegmentedFilterProps): JSX.Elemen
     <div
       role="radiogroup"
       aria-label={props.ariaLabel}
-      class={`flex rounded-lg border border-[var(--ks-border,rgba(39,39,42,0.5))] ${props.scrollable ? "max-w-full overflow-x-auto" : "overflow-hidden"} ${props.class ?? ""}`}
+      class={`flex rounded-lg border border-[var(--ks-border,rgba(39,39,42,0.5))] ${props.fullWidth ? "w-full " : ""}${props.scrollable ? "max-w-full overflow-x-auto" : "overflow-hidden"} ${props.class ?? ""}`}
       onKeyDown={onKeyDown}
     >
       <For each={props.options}>
@@ -119,8 +121,10 @@ export default function SegmentedFilter(props: SegmentedFilterProps): JSX.Elemen
                 if (opt.disabled) return;
                 props.onChange(opt.value);
               }}
-              class="inline-flex shrink-0 items-center justify-center gap-1.5 px-3 py-1.5 text-xs transition-colors"
+              class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs transition-colors"
               classList={{
+                "flex-1 min-w-0": props.fullWidth,
+                "shrink-0": !props.fullWidth,
                 capitalize: opt.capitalize,
                 "cursor-not-allowed": opt.disabled,
                 "cursor-pointer": !opt.disabled,

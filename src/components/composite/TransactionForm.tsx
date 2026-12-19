@@ -18,7 +18,7 @@ import ArrowDownLeft from "../../icons/arrow-down-left";
 import ArrowUpRight from "../../icons/arrow-up-right";
 import ArrowRightLeft from "../../icons/arrow-right-left";
 
-import FormAdvancedSection from "./FormAdvancedSection";
+import FormAdvancedSection, { type TaxSnapshot } from "./FormAdvancedSection";
 import SalesBodyEditor, { type SalesLine } from "./SalesBodyEditor";
 import TransferFeeChip from "./TransferFeeChip";
 import TransactionAccountFields from "./TransactionAccountFields";
@@ -272,6 +272,9 @@ export interface TransactionFormProps {
   setHasEwt: (v: boolean) => void;
   ewtRate: string;
   setEwtRate: (v: string) => void;
+  /** Saved VAT/EWT breakdown for edit mode so opening edit never silently
+   *  recalculates tax numbers from a net bank amount. */
+  savedTaxSnapshot?: TaxSnapshot | null;
   payableKind: string;
   setPayableKind: (v: string) => void;
   dueDate: string;
@@ -622,7 +625,15 @@ export default function TransactionForm(props: TransactionFormProps) {
             when={!(props.category === "sale" && props.saleItems.length > 0)}
           >
             <div class={compact() ? "ks-transaction-compact-amount" : undefined}>
-            <FormField label={compact() ? "" : "Amount *"}>
+            <FormField
+              label={compact() ? "" : "Amount *"}
+              hint={
+                !compact() &&
+                (props.category === "expense" || props.category === "payable")
+                  ? "Enter the receipt total before EWT"
+                  : undefined
+              }
+            >
               <div class="flex items-stretch gap-2 px-4 py-3 border bg-[color-mix(in_srgb,var(--ks-overlay-surface,#18181b)_60%,transparent)] border-[color-mix(in_srgb,var(--ks-border,rgba(39,39,42,0.5))_60%,transparent)] ks-hud-clip-button focus-within:border-[color-mix(in_srgb,var(--ks-focus-ring,#c9a961)_50%,transparent)] transition-colors">
                 <span class="self-center text-3xl font-bold text-[var(--ks-fg-subtle,#71717a)] tabular-nums">
                   ₱
@@ -1095,6 +1106,7 @@ export default function TransactionForm(props: TransactionFormProps) {
                 setHasEwt={props.setHasEwt}
                 ewtRate={props.ewtRate}
                 setEwtRate={props.setEwtRate}
+                savedTaxSnapshot={props.savedTaxSnapshot}
                 isPrivate={props.isPrivate}
                 setIsPrivate={props.setIsPrivate}
                 sharedWith={props.sharedWith}
@@ -1128,6 +1140,7 @@ export default function TransactionForm(props: TransactionFormProps) {
           <div class="flex justify-end gap-3">
             <Show when={props.onCancel}>
               <Button
+                type="button"
                 intent="secondary"
                 variant="ghost"
                 onClick={props.onCancel}
