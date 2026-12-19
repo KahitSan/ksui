@@ -170,4 +170,19 @@ describe("Modal", () => {
     expect(footer.classList.contains("ksui-modal-footer")).toBe(true);
     await checkPattern(document.body, "dialog");
   });
+
+  it("sets explicit theme foreground color on dialog and sheet overlay styles", async () => {
+    vi.resetModules();
+    const { default: FreshModal } = await import("./Modal");
+    render(() => (
+      <FreshModal onClose={() => {}} ariaLabel="Themed dialog">
+        <p>content</p>
+      </FreshModal>
+    ));
+    const style = document.getElementById("ksui-modal-style");
+    expect(style).not.toBeNull();
+    const css = style!.textContent ?? "";
+    expect(css).toMatch(/\.ksui-modal-dialog\{[^}]*color:var\(--ks-fg,#ffffff\)/);
+    expect(css).toMatch(/\.ksui-modal-sheet-overlay\{[^}]*color:var\(--ks-fg,#ffffff\)/);
+  });
 });

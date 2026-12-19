@@ -43,7 +43,7 @@ const STYLE_CSS = `
 .ksui-modal-dialog{position:fixed;inset:0;z-index:50;background:transparent;color:var(--ks-fg,#ffffff);padding:0;margin:0;max-width:none;max-height:none;width:100vw;height:100vh;border:0;}
 .ksui-modal-dialog[open]{display:flex;align-items:center;justify-content:center;padding:1rem;}
 .ksui-modal-dialog::backdrop{background:var(--ks-overlay, rgba(0,0,0,0.7));backdrop-filter:blur(4px);}
-.ksui-modal-sheet-overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;}
+.ksui-modal-sheet-overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;color:var(--ks-fg,#ffffff);}
 @media (min-width:640px){.ksui-modal-sheet-overlay{align-items:center;padding:1rem;}}
 .ksui-modal-sheet-backdrop{position:absolute;inset:0;background:var(--ks-overlay, rgba(0,0,0,0.7));backdrop-filter:blur(6px);}
 .ksui-modal-card{position:relative;z-index:10;width:100%;display:flex;flex-direction:column;background:var(--ksui-modal-bg,var(--ks-overlay-surface,#18181b));color:var(--ksui-modal-fg,inherit);border:1px solid var(--ksui-modal-border,var(--ks-border-strong,#3f3f46));border-radius:0.75rem;padding:1rem;box-shadow:0 25px 50px -12px rgba(0,0,0,0.6);max-height:90vh;overflow-x:hidden;overflow-y:auto;}
