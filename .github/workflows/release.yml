@@ -11,8 +11,11 @@ name: Release
 #  - GitHub Packages, so internal @kahitsan consumers (kserp + the plugins, whose
 #    .npmrc routes the @kahitsan scope to npm.pkg.github.com) can install it.
 #
-# Requires two repo secrets:
-#  - NPM_TOKEN: an npm automation / 2fa-bypass token for the kahitsan org (npmjs).
+# Public npm publishing uses npm trusted publishing (OIDC, id-token: write) with
+# provenance enabled — no NPM_TOKEN secret is needed once npmjs.com is configured
+# for KahitSan/ksui -> release.yml.
+#
+# Requires one repo secret:
 #  - GH_PAT: a GitHub personal access token with repo + workflow scope. The org
 #    blocks the default Actions token from opening pull requests, so the version
 #    PR is created with this PAT instead. The GitHub Packages mirror uses the
@@ -31,15 +34,16 @@ jobs:
       contents: write
       pull-requests: write
       packages: write
+      id-token: write
     steps:
       - uses: actions/checkout@v5
         with:
           token: ${{ secrets.GH_PAT }}
       - uses: actions/setup-node@v5
         with:
-          node-version: 20
-          registry-url: https://registry.npmjs.org
-          scope: "@kahitsan"
+          node-version: 22
+      - name: Ensure npm >= 11.5.1 for trusted publishing (OIDC)
+        run: npm install -g "npm@>=11.5.1" && npm --version
       - run: npm install
       - name: Create version PR or publish to npm
         id: changesets
@@ -51,7 +55,7 @@ jobs:
           title: "chore: version packages"
         env:
           GITHUB_TOKEN: ${{ secrets.GH_PAT }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: "true"
       - name: Mirror published version to GitHub Packages
         if: steps.changesets.outputs.published == 'true'
         run: |

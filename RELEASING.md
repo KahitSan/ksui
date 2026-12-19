@@ -49,7 +49,8 @@ version that was just published.
 
 ## One-time setup notes
 
-- The repo secret `NPM_TOKEN` must be an npm automation token (2fa bypass) for the
-  `kahitsan` org.
+- Configure npm Trusted Publishing (OIDC) on npmjs.com under `@kahitsan/ksui`
+  package settings -> Trusted Publisher -> GitHub Actions (`KahitSan/ksui`,
+  workflow `release.yml`, no environment). No `NPM_TOKEN` secret is required.
 - In repo Settings, Actions must be allowed to create and approve pull requests,
   so the version PR can be opened.
