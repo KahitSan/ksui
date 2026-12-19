@@ -1,5 +1,12 @@
 # @kahitsan/ksui
 
+## 0.69.0
+
+### Minor Changes
+
+- 19fd6c1: Add centered illustrated `LoadErrorState` page variant, theme-aware `LoadErrorIllustration` SVG art for all error scenarios (`upgrade`, `network`, `offline`, `server`, `forbidden`, `not-found`, `rate-limit`, `generic`), `classifyLoadErrorScenario` / `getLoadErrorCopy` helpers, optional `secondaryAction`, and collapsible `technicalDetails`. Preserves backward-compatible `compact` / `variant="inline"` layout and existing `formatLoadError` strings. Refs KS-441.
+- 2eb4425: Fix BIR VAT-inclusive EWT calculation to compute withholding on the VAT-exclusive base, add `savedTaxSnapshot` support on `TransactionForm` and `FormAdvancedSection` so edit mode preserves saved tax totals until an input changes, add EWT quick-pick rate chips (`1% Goods`, `2% Services`, `5% Rent`, `10%`, `15%`), add full-width `SegmentedFilter` option, fix `"VATtable Sales"` copy, add field helper and tooltip buttons, and flatten the nested advanced wrapper.
+
 ## 0.68.0
 
 ### Minor Changes
