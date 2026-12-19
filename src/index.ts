@@ -60,7 +60,16 @@ export { default as BarChart, type BarChartProps, type BarChartPoint } from "./c
 // Plugin reusability backlog: atoms migrated from per-plugin copies into the
 // single canonical package.
 export { default as OfflinePending, type OfflinePendingProps, type PendingChange } from "./components/composite/OfflinePending";
-export { default as LoadErrorState, type LoadErrorStateProps } from "./components/composite/LoadErrorState";
+export {
+  default as LoadErrorIllustration,
+  type LoadErrorIllustrationProps,
+} from "./components/base/LoadErrorIllustration";
+export {
+  default as LoadErrorState,
+  type LoadErrorStateProps,
+  type LoadErrorStateVariant,
+  type LoadErrorSecondaryAction,
+} from "./components/composite/LoadErrorState";
 export {
   default as RecordChangedBanner,
   type RecordChangedBannerProps,
@@ -422,6 +431,11 @@ export {
   formatLoadError,
   isRetryableLoadError,
   extractHttpStatus,
+  classifyLoadErrorScenario,
+  getLoadErrorCopy,
+  LOAD_ERROR_COPY,
+  type LoadErrorScenario,
+  type LoadErrorCopy,
 } from "./utils/load-error";
 export {
   createRetryableLoad,
