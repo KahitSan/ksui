@@ -352,6 +352,11 @@ export type { ParsedDate } from "./utils/parse-date";
 // Self-contained helpers promoted from the former host kit so the library has no
 // the host UI kit dependency.
 export { highlightMatch, HighlightedText, matchesQuery, matchesAny } from "./utils/highlight";
+export {
+  normalizeSearchText,
+  tokenizeSearchQuery,
+  matchesAllSearchTokens,
+} from "./utils/search";
 export { confirm, type ConfirmOptions } from "./utils/confirm";
 export { useFocusTrap, autoFocusOnMount, lockPullToRefresh, unlockPullToRefresh } from "./utils/dom";
 
