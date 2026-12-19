@@ -23,11 +23,13 @@ import { Portal } from "solid-js/web";
 import { createEffect, createMemo, createUniqueId, For, onMount, Show, type JSX } from "solid-js";
 import { createListboxNav } from "../../behaviors/listbox-nav";
 import { highlightMatch } from "../../utils/highlight";
+import { formatLoadError } from "../../utils/load-error";
 import UserPlus from "../../icons/user-plus";
 import Search from "../../icons/search";
 import Star from "../../icons/star";
 import X from "../../icons/x";
 import Loader2 from "../../icons/loader-2";
+import LoadErrorState from "./LoadErrorState";
 import { createPickerPopup } from "./picker-engine";
 
 interface ComboBoxCommonProps<T> {
@@ -143,7 +145,11 @@ function SingleComboBox<T>(props: ComboBoxSingleProps<T>): JSX.Element {
     return eng.results().some((r) => props.labelOf(r).trim().toLowerCase() === q);
   };
   const showCreateOption = () =>
-    !!props.onCreate && eng.trimmedQuery().length > 0 && !hasExactMatch() && !eng.loading();
+    !!props.onCreate &&
+    eng.trimmedQuery().length > 0 &&
+    !hasExactMatch() &&
+    !eng.loading() &&
+    !eng.hasSearchError();
 
   const select = (item: T) => {
     props.onChange(item);
@@ -162,7 +168,7 @@ function SingleComboBox<T>(props: ComboBoxSingleProps<T>): JSX.Element {
       eng.close();
       queueMicrotask(() => triggerRef?.focus());
     } catch (e) {
-      eng.setError(e instanceof Error ? e.message : `Failed to create ${props.noun}`);
+      eng.setError(formatLoadError(e));
     } finally {
       eng.setCreating(false);
     }
@@ -279,12 +285,24 @@ function SingleComboBox<T>(props: ComboBoxSingleProps<T>): JSX.Element {
               </Show>
             </div>
             <div class="flex-1 overflow-y-auto">
-              <Show when={eng.error()}>
+              <Show when={eng.hasSearchError()}>
+                <div class="p-2">
+                  <LoadErrorState
+                    compact
+                    error={eng.searchError()}
+                    retrying={eng.retrying()}
+                    resourceLabel={`${props.noun}s`}
+                    onRetry={eng.retry}
+                    testId={tid("error")}
+                  />
+                </div>
+              </Show>
+              <Show when={!eng.hasSearchError() && eng.error()}>
                 <div role="status" class="px-3 py-2 text-xs text-[var(--ks-danger-fg,#f87171)]">
                   {eng.error()}
                 </div>
               </Show>
-              <Show when={!eng.loading() && eng.results().length === 0 && !showCreateOption() && !eng.error()}>
+              <Show when={!eng.loading() && eng.results().length === 0 && !showCreateOption() && !eng.error() && !eng.hasSearchError()}>
                 <div role="status" class="px-3 py-4 text-xs text-[var(--ks-fg-subtle,#71717a)] text-center">
                   {eng.trimmedQuery() ? "No matches" : "Start typing or pick from your list…"}
                 </div>
@@ -425,7 +443,11 @@ function MultiComboBox<T>(props: ComboBoxMultiProps<T>): JSX.Element {
     return [...eng.results(), ...props.value].some((r) => props.labelOf(r).trim().toLowerCase() === q);
   };
   const showCreateOption = () =>
-    !!props.onCreate && eng.trimmedQuery().length > 0 && !hasExactMatch() && !eng.loading();
+    !!props.onCreate &&
+    eng.trimmedQuery().length > 0 &&
+    !hasExactMatch() &&
+    !eng.loading() &&
+    !eng.hasSearchError();
 
   const displayOptions = createMemo<DisplayOption<T>[]>(() => {
     const list: DisplayOption<T>[] = [];
@@ -471,7 +493,7 @@ function MultiComboBox<T>(props: ComboBoxMultiProps<T>): JSX.Element {
       const created = await props.onCreate(name);
       addToPool(created);
     } catch (e) {
-      eng.setError(e instanceof Error ? e.message : `Failed to create ${props.noun}`);
+      eng.setError(formatLoadError(e));
     } finally {
       eng.setCreating(false);
     }
@@ -645,7 +667,19 @@ function MultiComboBox<T>(props: ComboBoxMultiProps<T>): JSX.Element {
             class="z-[110] rounded-md border border-[var(--ks-border-strong,#3f3f46)] bg-[color-mix(in_srgb,var(--ks-overlay-surface,#18181b)_95%,transparent)] backdrop-blur shadow-xl overflow-hidden flex flex-col"
             style={eng.popupStyle()}
           >
-            <Show when={eng.error()}>
+            <Show when={eng.hasSearchError()}>
+              <div class="p-2 border-b border-[var(--ks-border-subtle,rgba(39,39,42,0.25))]">
+                <LoadErrorState
+                  compact
+                  error={eng.searchError()}
+                  retrying={eng.retrying()}
+                  resourceLabel={`${props.noun}s`}
+                  onRetry={eng.retry}
+                  testId={tid("error")}
+                />
+              </div>
+            </Show>
+            <Show when={!eng.hasSearchError() && eng.error()}>
               <div role="status" class="px-3 py-2 text-xs text-[var(--ks-danger-fg,#f87171)] border-b border-[var(--ks-border-subtle,rgba(39,39,42,0.25))]">
                 {eng.error()}
               </div>
@@ -654,7 +688,7 @@ function MultiComboBox<T>(props: ComboBoxMultiProps<T>): JSX.Element {
               <Show when={eng.loading() && eng.results().length === 0}>
                 <div role="status" class="px-3 py-3 text-xs text-[var(--ks-fg-subtle,#71717a)] italic">Searching…</div>
               </Show>
-              <Show when={displayOptions().length === 0 && !eng.loading()}>
+              <Show when={displayOptions().length === 0 && !eng.loading() && !eng.hasSearchError()}>
                 <div role="status" class="px-3 py-3 text-xs text-[var(--ks-fg-subtle,#71717a)] italic">
                   {eng.trimmedQuery() ? `No matching ${props.noun}s.` : `Start typing to find a ${props.noun}…`}
                 </div>

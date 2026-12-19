@@ -3,6 +3,7 @@
 
 import { createEffect, createSignal, onCleanup } from "solid-js";
 import { createPopupLayer } from "../../behaviors/popup-layer";
+import { formatLoadError } from "../../utils/load-error";
 
 const POPUP_MAX_HEIGHT = 360;
 const POPUP_MIN_WIDTH = 320;
@@ -26,11 +27,47 @@ export function createPickerPopup<T>(cfg: {
   const [debouncedQuery, setDebouncedQuery] = createSignal("");
   const [results, setResults] = createSignal<T[]>([]);
   const [loading, setLoading] = createSignal(false);
+  const [retrying, setRetrying] = createSignal(false);
   const [creating, setCreating] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
+  const [searchError, setSearchError] = createSignal<unknown>(null);
 
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
   let activeFetchToken = 0;
+
+  const hasSearchError = () => searchError() !== null && searchError() !== undefined;
+
+  const runSearch = (q: string, isRetry: boolean) => {
+    const token = ++activeFetchToken;
+    setLoading(true);
+    setRetrying(isRetry);
+    setError(null);
+    if (!isRetry) setSearchError(null);
+    cfg
+      .search(q)
+      .then((rows) => {
+        if (token !== activeFetchToken) return;
+        setSearchError(null);
+        setResults(rows ?? []);
+        cfg.onResults?.();
+      })
+      .catch((e) => {
+        if (token !== activeFetchToken) return;
+        setSearchError(e);
+        setError(formatLoadError(e));
+        setResults([]);
+      })
+      .finally(() => {
+        if (token !== activeFetchToken) return;
+        setLoading(false);
+        setRetrying(false);
+      });
+  };
+
+  const retry = () => {
+    if (!open() || loading()) return;
+    runSearch(query().trim(), true);
+  };
 
   createEffect(() => {
     const q = query();
@@ -44,25 +81,31 @@ export function createPickerPopup<T>(cfg: {
   createEffect(() => {
     if (!open()) return;
     const q = debouncedQuery().trim();
-    const token = ++activeFetchToken;
-    setLoading(true);
-    setError(null);
-    cfg
-      .search(q)
-      .then((rows) => {
-        if (token !== activeFetchToken) return;
-        setResults(rows ?? []);
-        cfg.onResults?.();
-      })
-      .catch((e) => {
-        if (token !== activeFetchToken) return;
-        setError(e instanceof Error ? e.message : "Failed to load");
-        setResults([]);
-      })
-      .finally(() => {
-        if (token !== activeFetchToken) return;
-        setLoading(false);
-      });
+    runSearch(q, false);
+  });
+
+  createEffect(() => {
+    if (!open() || typeof window === "undefined") return;
+    const handleReconnect = () => {
+      if (!open() || !hasSearchError() || loading()) return;
+      retry();
+    };
+    const handleVisibility = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      handleReconnect();
+    };
+    window.addEventListener("online", handleReconnect);
+    window.addEventListener("focus", handleReconnect);
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibility);
+    }
+    onCleanup(() => {
+      window.removeEventListener("online", handleReconnect);
+      window.removeEventListener("focus", handleReconnect);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleVisibility);
+      }
+    });
   });
 
   const close = () => {
@@ -71,6 +114,8 @@ export function createPickerPopup<T>(cfg: {
     setDebouncedQuery("");
     setResults([]);
     setError(null);
+    setSearchError(null);
+    setRetrying(false);
   };
 
   const dismiss = () => {
@@ -101,10 +146,14 @@ export function createPickerPopup<T>(cfg: {
     debouncedQuery,
     results,
     loading,
+    retrying,
     creating,
     setCreating,
     error,
     setError,
+    searchError,
+    hasSearchError,
+    retry,
     popupStyle: layer.style,
     updatePosition: layer.updatePosition,
     mount: layer.mount,
