@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.70.0
+
+### Minor Changes
+
+- 616ff60: Add pure multi-token search helpers (`normalizeSearchText`, `tokenizeSearchQuery`, `matchesAllSearchTokens`) exported from the package root and `@kahitsan/ksui/utils/search`.
+
 ## 0.69.0
 
 ### Minor Changes
