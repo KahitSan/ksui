@@ -174,4 +174,77 @@ describe("ComboBox (multi mode)", () => {
     fireEvent.keyDown(input, { key: "Backspace" });
     expect(getByTestId("multi-cb-chip-1")).toBeTruthy();
   });
+
+  it("hides the create option on search error, shows plain-word LoadErrorState, and restores create after retry succeeds", async () => {
+    let fail = true;
+    const search = vi.fn(async (q: string) => {
+      if (fail) throw new TypeError("Failed to fetch");
+      return ITEMS.filter((i) => i.name.toLowerCase().includes(q.toLowerCase()));
+    });
+    const { getByTestId } = render(() => (
+      <ComboBox<Item>
+        selected={null}
+        onChange={() => {}}
+        search={search}
+        onCreate={async (name) => ({ id: 99, name })}
+        idOf={(i) => i.id}
+        labelOf={(i) => i.name}
+        icon={Store}
+        noun="client"
+        testIdPrefix="err-cb"
+      />
+    ));
+
+    fireEvent.click(getByTestId("err-cb-trigger"));
+    const input = await waitFor(() => screen.getByTestId("err-cb-input"));
+    fireEvent.input(input, { target: { value: "Newbie" } });
+
+    await waitFor(() => {
+      const alert = screen.getByTestId("err-cb-error");
+      expect(alert.textContent).toContain("No internet connection");
+      expect(alert.textContent?.toLowerCase()).not.toContain("failed to fetch");
+      expect(screen.queryByTestId("err-cb-create")).toBeNull();
+    });
+
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again loading clients" }));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("err-cb-error")).toBeNull();
+      expect(screen.getByTestId("err-cb-create")).toBeTruthy();
+    });
+  });
+
+  it("retries failed ComboBox search when browser comes back online", async () => {
+    let fail = true;
+    const search = vi.fn(async () => {
+      if (fail) throw new TypeError("Failed to fetch");
+      return ITEMS;
+    });
+    const { getByTestId } = render(() => (
+      <ComboBox<Item>
+        selected={null}
+        onChange={() => {}}
+        search={search}
+        idOf={(i) => i.id}
+        labelOf={(i) => i.name}
+        icon={Store}
+        noun="client"
+        testIdPrefix="online-cb"
+      />
+    ));
+
+    fireEvent.click(getByTestId("online-cb-trigger"));
+    await waitFor(() => {
+      expect(screen.getByTestId("online-cb-error")).toBeTruthy();
+    });
+
+    fail = false;
+    window.dispatchEvent(new Event("online"));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("online-cb-error")).toBeNull();
+      expect(screen.getByTestId("online-cb-result-1")).toBeTruthy();
+    });
+  });
 });

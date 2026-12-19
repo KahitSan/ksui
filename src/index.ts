@@ -60,6 +60,12 @@ export { default as BarChart, type BarChartProps, type BarChartPoint } from "./c
 // Plugin reusability backlog: atoms migrated from per-plugin copies into the
 // single canonical package.
 export { default as OfflinePending, type OfflinePendingProps, type PendingChange } from "./components/composite/OfflinePending";
+export { default as LoadErrorState, type LoadErrorStateProps } from "./components/composite/LoadErrorState";
+export {
+  default as RecordChangedBanner,
+  type RecordChangedBannerProps,
+  type RecordChangedState,
+} from "./components/composite/RecordChangedBanner";
 export { default as LockedToolField, type LockedToolFieldProps } from "./components/composite/LockedToolField";
 export { default as PendingBadge } from "./components/composite/PendingBadge";
 export { default as SyncStatusIcon, syncStateOf, type SyncState, type SyncStatusIconProps } from "./components/base/SyncStatusIcon";
@@ -403,3 +409,26 @@ export {
   canAccess,
   getActiveWorkspaceId,
 } from "./utils/integration";
+
+export {
+  formatLoadError,
+  isRetryableLoadError,
+  extractHttpStatus,
+} from "./utils/load-error";
+export {
+  createRetryableLoad,
+  RETRY_BACKOFF_MS,
+  type CreateRetryableLoadOptions,
+  type RetryableLoadState,
+} from "./utils/retryable-load";
+export {
+  useLiveEvents,
+  useLiveResource,
+  DEFAULT_LIVE_EVENTS_URL,
+  DEFAULT_LIVE_DEBOUNCE_MS,
+  type LiveEvent,
+  type LiveEventsHandle,
+  type LiveReloadReason,
+  type UseLiveEventsOptions,
+  type UseLiveResourceOptions,
+} from "./utils/live-events";
