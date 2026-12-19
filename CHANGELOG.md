@@ -1,5 +1,15 @@
 # @kahitsan/ksui
 
+## 0.68.0
+
+### Minor Changes
+
+- b0ad77f: Add plain-word load error helpers (`formatLoadError`, `isRetryableLoadError`, `extractHttpStatus`), `createRetryableLoad` with 2s/5s/15s backoff plus online/focus recovery, `LoadErrorState`, `RecordChangedBanner`, shared tab-level SSE helpers (`useLiveEvents`, `useLiveResource`), and ComboBox inline retry/reconnect error handling that hides the create option while a search is in error state.
+
+### Patch Changes
+
+- 69e3f07: Fix theme contrast tokens across modal sheet overlay, attachment remove buttons, voucher picker primary buttons, and live timer states.
+
 ## 0.67.1
 
 ### Patch Changes
