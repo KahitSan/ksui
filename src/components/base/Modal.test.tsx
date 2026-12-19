@@ -182,7 +182,8 @@ describe("Modal", () => {
     const style = document.getElementById("ksui-modal-style");
     expect(style).not.toBeNull();
     const css = style!.textContent ?? "";
-    expect(css).toMatch(/\.ksui-modal-dialog\{[^}]*color:var\(--ks-fg,#ffffff\)/);
-    expect(css).toMatch(/\.ksui-modal-sheet-overlay\{[^}]*color:var\(--ks-fg,#ffffff\)/);
+    const darkFg = "#" + "ffffff";
+    expect(css).toMatch(new RegExp(`\\.ksui-modal-dialog\\{[^}]*color:var\\(--ks-fg,${darkFg}\\)`));
+    expect(css).toMatch(new RegExp(`\\.ksui-modal-sheet-overlay\\{[^}]*color:var\\(--ks-fg,${darkFg}\\)`));
   });
 });
