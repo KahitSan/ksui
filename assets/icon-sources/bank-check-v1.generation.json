@@ -1,0 +1,13 @@
+{
+  "tool": "built-in GPT Image",
+  "size": [
+    1586,
+    992
+  ],
+  "hasAlpha": true,
+  "sha256": "b6963bc7c336ec8fb0e79671489b363cfa7d0b2bba1757a12745484364abfbf8",
+  "subjects": [
+    "bank-check"
+  ],
+  "status": "adopted: bank check / cheque payment identity (v1)"
+}
