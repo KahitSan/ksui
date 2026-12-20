@@ -351,7 +351,15 @@ export type { ParsedDate } from "./utils/parse-date";
 
 // Self-contained helpers promoted from the former host kit so the library has no
 // the host UI kit dependency.
-export { highlightMatch, HighlightedText, matchesQuery, matchesAny } from "./utils/highlight";
+export {
+  highlightMatch,
+  highlightSearchTokens,
+  findSearchTokenRanges,
+  HighlightedText,
+  matchesQuery,
+  matchesAny,
+  type SearchTokenRange,
+} from "./utils/highlight";
 export {
   normalizeSearchText,
   tokenizeSearchQuery,
