@@ -178,6 +178,7 @@ const loaders = {
   "schedule-one-time": () => import("./schedule-one-time"),
   "schedule-installment": () => import("./schedule-installment"),
   "schedule-open-ended": () => import("./schedule-open-ended"),
+  "bank-check": () => import("./bank-check"),
   "bar-chart-3": () => import("./chart-column"),
   "loader-2": () => import("./loader-circle"),
   "alert-triangle": () => import("./triangle-alert"),

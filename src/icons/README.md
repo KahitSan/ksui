@@ -35,3 +35,5 @@ BIR document identities are available as `BirForm2307`, `BirForm0619E`, and `Bir
 `PanelLeftClose` (`panel-left-close`) and `PanelLeftOpen` (`panel-left-open`) provide the sidebar collapse and expand toggle pair; `PanelLeft` (`panel-left`) defaults to the collapse glyph.
 
 `ScheduleOneTime` (`schedule-one-time`), `ScheduleInstallment` (`schedule-installment`), and `ScheduleOpenEnded` (`schedule-open-ended`) identify one-time, finite installment, and open-ended recurring schedules. Pair each with a visible label.
+
+`BankCheck` (`bank-check`) identifies an issued or post-dated bank check (cheque). Pair it with a visible label.

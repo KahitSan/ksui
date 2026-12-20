@@ -1,0 +1,7 @@
+Use case: logo-brand
+Asset type: one original monochrome UI glyph named bank-check, representing a Post-Dated Check / bank cheque issued or handed over in a 4-step payment tracker.
+Reference images: the three supplied images calendar.png, file-text.png, and clock.png are approved owned style references ONLY for visual weight, rounded corners, filled/carved silhouette style, and negative space. Do not copy their subjects or shapes.
+Primary request: create ONE clean bold horizontal rounded rectangle bank cheque silhouette, solid pure white #ffffff fill, with genuine transparent negative-space cutouts: exactly two horizontal writing lines on the left, a small rounded amount box cutout on the upper-right, and a short stylized signature scribble/line cutout on the bottom-right.
+Style: flat minimal filled/carved UI glyph, generous sturdy white bridges, softly rounded corners, crisp smooth edges. Simple strong shapes that remain sharply legible at 18px-24px inside a circular 40px stepper node.
+Composition: single centered horizontal cheque, front view, approximately 1.6:1 width to height, occupying most of a square canvas with modest clear padding. Do not draw the circular stepper node.
+Background: GENUINE TRANSPARENT alpha, including all cutouts. White foreground only. No black or dark background square, no opaque background, no border box around the icon. No gradients, shadows, lighting, texture, outlines, extra objects, text, digits, currency symbols, captions, or watermarks.

@@ -135,7 +135,8 @@
     "overview",
     "schedule-one-time",
     "schedule-installment",
-    "schedule-open-ended"
+    "schedule-open-ended",
+    "bank-check"
   ],
   "runtime": [
     {
@@ -901,6 +902,11 @@
     {
       "name": "schedule-open-ended",
       "source": "schedule-open-ended",
+      "rotation": 0
+    },
+    {
+      "name": "bank-check",
+      "source": "bank-check",
       "rotation": 0
     }
   ],

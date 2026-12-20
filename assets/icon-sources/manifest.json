@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "expectedCount": 136,
+  "expectedCount": 137,
   "approvedContract": "scripts/icon-artwork-contract.json",
   "approvedStyle": "V4 Refined Solid",
   "groups": [
@@ -318,6 +318,17 @@
       "sha256": "8ed769463ca2fc07e8235d2b5781167780b32af7ae3f2145bb210e0b4367a1dd",
       "provenance": "Built-in GPT Image, v3 master; exact prompt and original master retained",
       "status": "ready"
+    },
+    {
+      "id": "bank-check-v1",
+      "columns": 1,
+      "rows": 1,
+      "names": [
+        "bank-check"
+      ],
+      "sha256": "b6963bc7c336ec8fb0e79671489b363cfa7d0b2bba1757a12745484364abfbf8",
+      "provenance": "Built-in GPT Image, v1 master; exact prompt and original master retained",
+      "status": "ready"
     }
   ],
   "expectedNames": [
@@ -456,6 +467,7 @@
     "overview",
     "schedule-one-time",
     "schedule-installment",
-    "schedule-open-ended"
+    "schedule-open-ended",
+    "bank-check"
   ]
 }

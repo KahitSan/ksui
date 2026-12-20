@@ -175,6 +175,7 @@ export { default as Overview } from "./overview";
 export { default as ScheduleOneTime } from "./schedule-one-time";
 export { default as ScheduleInstallment } from "./schedule-installment";
 export { default as ScheduleOpenEnded } from "./schedule-open-ended";
+export { default as BankCheck } from "./bank-check";
 export { default as AlertCircle } from "./circle-alert";
 export { default as AlertTriangle } from "./triangle-alert";
 export { default as BarChart3 } from "./chart-column";
