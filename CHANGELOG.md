@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.72.1
+
+### Patch Changes
+
+- 27b5729: Allow the fee toggle and amount input in `TransactionForm` for `expense` transactions alongside `business` transfers when `allowTransferFee` is enabled.
+
 ## 0.72.0
 
 ### Minor Changes
