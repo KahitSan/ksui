@@ -325,6 +325,10 @@ export interface TransactionFormProps {
   payeeFallback?: () => JSX.Element;
 }
 
+function supportsTransferFee(category: string): boolean {
+  return category === "business" || category === "expense";
+}
+
 export default function TransactionForm(props: TransactionFormProps) {
   injectCSS(
     "ksui-transaction-form-compact",
@@ -464,7 +468,7 @@ export default function TransactionForm(props: TransactionFormProps) {
   };
 
   createEffect(() => {
-    if (props.category !== "business" && props.transferFeeEnabled) {
+    if (!supportsTransferFee(props.category) && props.transferFeeEnabled) {
       props.setTransferFeeEnabled(false);
       props.setTransferFeeAmount("");
     }
@@ -568,7 +572,7 @@ export default function TransactionForm(props: TransactionFormProps) {
                   props.setCategory(cat);
                   props.setSourceAccount("");
                   props.setDestAccount("");
-                  if (cat !== "business") {
+                  if (!supportsTransferFee(cat)) {
                     props.setTransferFeeEnabled(false);
                     props.setTransferFeeAmount("");
                   }
@@ -650,7 +654,7 @@ export default function TransactionForm(props: TransactionFormProps) {
                   required
                 />
                 <Show
-                  when={props.category === "business" && props.allowTransferFee}
+                  when={supportsTransferFee(props.category) && props.allowTransferFee}
                 >
                   <TransferFeeChip
                     enabled={props.transferFeeEnabled}
@@ -666,7 +670,7 @@ export default function TransactionForm(props: TransactionFormProps) {
             </div>
             <Show
               when={
-                props.category === "business" &&
+                supportsTransferFee(props.category) &&
                 props.allowTransferFee &&
                 props.transferFeeEnabled
               }
