@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.71.0
+
+### Minor Changes
+
+- a3dd0fc: Add the `BankCheck` (`bank-check`) original monochrome icon glyph for bank check and cheque payment steps.
+
 ## 0.70.0
 
 ### Minor Changes
