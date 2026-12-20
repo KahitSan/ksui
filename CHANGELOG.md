@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.72.0
+
+### Minor Changes
+
+- a0b69a1: Add `findSearchTokenRanges` and `highlightSearchTokens` (reusing `tokenizeSearchQuery` with zero `innerHTML`) and refine `.ksui-mark` styling for readable dark and light theme search-token highlighting. Refs KS-350.
+
 ## 0.71.0
 
 ### Minor Changes
