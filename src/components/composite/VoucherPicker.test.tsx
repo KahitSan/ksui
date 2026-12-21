@@ -21,7 +21,7 @@ function mockPagedFetch(rows: VoucherOption[]) {
     const limit = Number(parsed.searchParams.get("limit") ?? "25");
     const search = (parsed.searchParams.get("search") ?? "").toLowerCase();
     const matched = search
-      ? rows.filter((r) => `${r.code} ${r.notes ?? ""}`.toLowerCase().includes(search))
+      ? rows.filter((r) => `${r.code} ${r.name ?? ""} ${r.notes ?? ""}`.toLowerCase().includes(search))
       : rows;
     const start = (page - 1) * limit;
     return {
@@ -792,5 +792,128 @@ describe("VoucherPicker timeZone", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("VoucherPicker name and applicable package names", () => {
+  it("shows voucher name beside the code in rows and in the trigger when selected", async () => {
+    const named = voucher({ id: 70, code: "WELCOME10", name: "Welcome Promo" });
+    mockPagedFetch([named]);
+    const { getByTestId } = render(() => (
+      <VoucherPicker selected={named} onChange={vi.fn()} subtotal={1000} packageIds={[]} />
+    ));
+
+    expect(getByTestId("voucher-picker-trigger").textContent).toContain("Welcome Promo");
+    expect(getByTestId("voucher-picker-trigger").textContent).toContain("WELCOME10");
+
+    fireEvent.click(getByTestId("voucher-picker-trigger"));
+    await waitFor(() => expect(getByTestId("voucher-picker-result-70")).toBeTruthy());
+    const text = getByTestId("voucher-picker-result-70").textContent ?? "";
+    expect(text).toContain("Welcome Promo");
+    expect(text).toContain("WELCOME10");
+  });
+
+  it("highlights a search match inside the voucher name", async () => {
+    mockPagedFetch([voucher({ id: 71, code: "PROMO_A", name: "Student Day Pass" })]);
+    const { getByTestId } = render(() => (
+      <VoucherPicker selected={null} onChange={vi.fn()} subtotal={1000} packageIds={[]} />
+    ));
+    fireEvent.click(getByTestId("voucher-picker-trigger"));
+    await waitFor(() => expect(getByTestId("voucher-picker-result-71")).toBeTruthy());
+
+    fireEvent.input(getByTestId("voucher-picker-search"), { target: { value: "student" } });
+    await waitFor(() => {
+      const mark = getByTestId("voucher-picker-result-71").querySelector("mark");
+      expect(mark?.textContent?.toLowerCase()).toBe("student");
+    });
+  });
+
+  it("lists multiple applicable package names from voucher data and omits the line when empty", async () => {
+    mockPagedFetch([
+      voucher({
+        id: 72,
+        code: "MULTI_PKG",
+        applicable_packages: [1, 2],
+        applicable_package_names: ["Day Pass", "Flexi Desk"],
+      }),
+      voucher({
+        id: 73,
+        code: "EMPTY_PKG",
+        applicable_packages: [],
+        applicable_package_names: [],
+      }),
+    ]);
+    const { getByTestId, queryByTestId } = render(() => (
+      <VoucherPicker selected={null} onChange={vi.fn()} subtotal={1000} packageIds={[1, 2]} />
+    ));
+    fireEvent.click(getByTestId("voucher-picker-trigger"));
+    await waitFor(() => expect(getByTestId("voucher-picker-result-72")).toBeTruthy());
+
+    const pkgLine = getByTestId("voucher-picker-packages-72");
+    expect(pkgLine.textContent).toBe("Applies to: Day Pass, Flexi Desk");
+    expect(pkgLine.getAttribute("title")).toBe("Day Pass, Flexi Desk");
+    expect(queryByTestId("voucher-picker-packages-73")).toBeNull();
+  });
+
+  it("falls back to packageNames lookup prop for applicable and inapplicable rows", async () => {
+    mockPagedFetch([
+      voucher({
+        id: 74,
+        code: "LOOKUP_OK",
+        applicable_packages: [1, 1],
+      }),
+      voucher({
+        id: 75,
+        code: "LOOKUP_BAD",
+        applicable_packages: [99],
+      }),
+    ]);
+    const { getByTestId } = render(() => (
+      <VoucherPicker
+        selected={null}
+        onChange={vi.fn()}
+        subtotal={1000}
+        packageIds={[1]}
+        packageNames={{ 1: "Hot Desk", 99: "Meeting Room" }}
+      />
+    ));
+    fireEvent.click(getByTestId("voucher-picker-trigger"));
+    await waitFor(() => expect(getByTestId("voucher-picker-result-74")).toBeTruthy());
+    await waitFor(() => expect(getByTestId("voucher-picker-inapplicable-75")).toBeTruthy());
+
+    // Duplicate IDs collapse cleanly to one name.
+    expect(getByTestId("voucher-picker-packages-74").textContent).toBe("Applies to: Hot Desk");
+    expect(getByTestId("voucher-picker-packages-75").textContent).toBe("Applies to: Meeting Room");
+  });
+
+  it("deduplicates voucher package names and falls back when entries are whitespace-only", async () => {
+    mockPagedFetch([
+      voucher({
+        id: 76,
+        code: "DEDUP_PKG",
+        applicable_packages: [1, 2],
+        applicable_package_names: ["Day Pass", " Day Pass ", "  "],
+      }),
+      voucher({
+        id: 77,
+        code: "WHITESPACE_FALLBACK",
+        applicable_packages: [2],
+        applicable_package_names: ["   "],
+      }),
+    ]);
+    const { getByTestId } = render(() => (
+      <VoucherPicker
+        selected={null}
+        onChange={vi.fn()}
+        subtotal={1000}
+        packageIds={[1, 2]}
+        packageNames={{ 2: "Private Office" }}
+      />
+    ));
+    fireEvent.click(getByTestId("voucher-picker-trigger"));
+    await waitFor(() => expect(getByTestId("voucher-picker-result-76")).toBeTruthy());
+
+    expect(getByTestId("voucher-picker-packages-76").textContent).toBe("Applies to: Day Pass");
+    expect(getByTestId("voucher-picker-packages-77").textContent).toBe("Applies to: Private Office");
   });
 });

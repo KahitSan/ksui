@@ -20,10 +20,14 @@ import CalendarClock from "../../icons/calendar-clock";
 export interface VoucherOption {
   id: number;
   code: string;
+  /** Optional display name; absent on endpoints that only return a code. */
+  name?: string | null;
   type: "percentage" | "fixed_amount" | "free";
   value: string | number | null;
   max_discount_amount: string | number | null;
   applicable_packages: number[] | null;
+  /** Optional display names corresponding to `applicable_packages`. */
+  applicable_package_names?: string[] | null;
   applicable_package_lineages?: string[] | null;
   minimum_purchase: string | number;
   valid_from: string | null;
@@ -61,6 +65,8 @@ interface VoucherPickerProps {
   /** Optional IANA time zone (e.g. "Asia/Manila") used to compute today's calendar
    *  date for voucher validity checks. Omit to preserve UTC date behavior. */
   timeZone?: string;
+  /** Optional package ID-to-name lookup used when rows omit `applicable_package_names`. */
+  packageNames?: Record<number, string>;
 }
 
 function asNumber(v: string | number | null | undefined): number {
@@ -172,6 +178,32 @@ function toDay(value: string): string {
 /** Whole days from today to `day`; negative once it's in the past. */
 function daysUntil(day: string, todayIso: string): number {
   return Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${todayIso}T00:00:00Z`)) / 86400000);
+}
+
+function voucherName(v: VoucherOption): string | null {
+  const trimmed = v.name?.trim();
+  return trimmed ? trimmed : null;
+}
+
+function resolvePackageNames(
+  v: VoucherOption,
+  packageNames?: Record<number, string>,
+): string[] {
+  const fromVoucher = (v.applicable_package_names ?? [])
+    .map((n) => n.trim())
+    .filter((n) => n.length > 0);
+  if (fromVoucher.length > 0) {
+    return Array.from(new Set(fromVoucher));
+  }
+  if (!packageNames || !v.applicable_packages || v.applicable_packages.length === 0) {
+    return [];
+  }
+  const names: string[] = [];
+  for (const id of v.applicable_packages) {
+    const name = packageNames[id]?.trim();
+    if (name && !names.includes(name)) names.push(name);
+  }
+  return names;
 }
 
 /** Short human expiry for the row's meta line. Null when the voucher never expires. */
@@ -402,6 +434,53 @@ export default function VoucherPicker(props: VoucherPickerProps): JSX.Element {
       .filter(Boolean)
       .join(" · ");
 
+  const packageNamesLine = (v: VoucherOption): string | null => {
+    const names = resolvePackageNames(v, props.packageNames);
+    return names.length > 0 ? names.join(", ") : null;
+  };
+
+  const renderRowHeading = (v: VoucherOption, emphasized: boolean): JSX.Element => (
+    <Show
+      when={voucherName(v)}
+      fallback={
+        <span
+          class="block text-sm text-[var(--ks-fg,#ffffff)] truncate"
+          classList={{ "font-medium": emphasized }}
+        >
+          {highlightMatch(v.code, debouncedQuery())}
+        </span>
+      }
+    >
+      {(name) => (
+        <span class="flex items-baseline gap-2 min-w-0">
+          <span
+            class="text-sm text-[var(--ks-fg,#ffffff)] truncate"
+            classList={{ "font-medium": emphasized }}
+          >
+            {highlightMatch(name(), debouncedQuery())}
+          </span>
+          <span class="text-xs font-mono text-[var(--ks-fg-muted,#a1a1aa)] shrink-0">
+            {highlightMatch(v.code, debouncedQuery())}
+          </span>
+        </span>
+      )}
+    </Show>
+  );
+
+  const renderPackageNames = (v: VoucherOption): JSX.Element => (
+    <Show when={packageNamesLine(v)}>
+      {(pkgLine) => (
+        <span
+          data-testid={`voucher-picker-packages-${v.id}`}
+          class="block text-xs text-[var(--ks-fg-subtle,#71717a)] truncate"
+          title={pkgLine()}
+        >
+          Applies to: {pkgLine()}
+        </span>
+      )}
+    </Show>
+  );
+
   // Staged description, trimmed — the footer read it twice, and a signal call
   // in JSX doesn't narrow across re-evaluations.
   const draftNotes = createMemo(() => {
@@ -446,7 +525,23 @@ export default function VoucherPicker(props: VoucherPickerProps): JSX.Element {
         <Ticket size={16} class="shrink-0 text-[var(--ks-fg-muted,#a1a1aa)]" />
         <Show when={props.selected} fallback={<span class="text-[var(--ks-fg-subtle,#71717a)] italic">No voucher</span>}>
           <span class="flex-1 min-w-0">
-            <span class="block truncate text-[var(--ks-fg,#ffffff)] font-medium">{props.selected!.code}</span>
+            <Show
+              when={voucherName(props.selected!)}
+              fallback={
+                <span class="block truncate text-[var(--ks-fg,#ffffff)] font-medium">
+                  {props.selected!.code}
+                </span>
+              }
+            >
+              {(name) => (
+                <span class="flex items-baseline gap-1.5 min-w-0">
+                  <span class="truncate text-[var(--ks-fg,#ffffff)] font-medium">{name()}</span>
+                  <span class="text-xs font-mono text-[var(--ks-fg-muted,#a1a1aa)] shrink-0">
+                    {props.selected!.code}
+                  </span>
+                </span>
+              )}
+            </Show>
             <span class="block truncate text-[11px] text-[var(--ks-success-fg,#34d399)]">
               {formatVoucherDescription(props.selected!)}
               {/* A fixed-amount voucher already names the peso figure — appending
@@ -561,9 +656,7 @@ export default function VoucherPicker(props: VoucherPickerProps): JSX.Element {
                           </span>
                         </span>
                         <span class="flex-1 min-w-0">
-                          <span class="block text-sm font-medium text-[var(--ks-fg,#ffffff)] truncate">
-                            {highlightMatch(v.code, debouncedQuery())}
-                          </span>
+                          {renderRowHeading(v, true)}
                           <span class="flex items-center gap-1 text-xs text-[var(--ks-fg-subtle,#71717a)] min-w-0">
                             <Show when={runningOut(v)}>
                               <CalendarClock
@@ -576,6 +669,7 @@ export default function VoucherPicker(props: VoucherPickerProps): JSX.Element {
                               {metaLine(v)}
                             </span>
                           </span>
+                          {renderPackageNames(v)}
                           <Show when={v.notes && v.notes.trim()}>
                             <span class="block text-xs text-[var(--ks-fg-subtle,#71717a)] truncate">
                               {highlightMatch(v.notes!, debouncedQuery())}
@@ -614,12 +708,11 @@ export default function VoucherPicker(props: VoucherPickerProps): JSX.Element {
                           </span>
                         </span>
                         <span class="flex-1 min-w-0">
-                          <span class="block text-sm text-[var(--ks-fg,#ffffff)] truncate">
-                            {highlightMatch(entry.voucher.code, debouncedQuery())}
-                          </span>
+                          {renderRowHeading(entry.voucher, false)}
                           <span class="block text-xs text-[var(--ks-fg-subtle,#71717a)] truncate">
                             {metaLine(entry.voucher)}
                           </span>
+                          {renderPackageNames(entry.voucher)}
                           <Show when={entry.voucher.notes && entry.voucher.notes.trim()}>
                             <span class="block text-xs text-[var(--ks-fg-subtle,#71717a)] truncate">
                               {highlightMatch(entry.voucher.notes!, debouncedQuery())}
