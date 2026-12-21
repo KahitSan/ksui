@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.73.0
+
+### Minor Changes
+
+- eec1006: Show optional voucher `name` and applicable package names (`applicable_package_names` or `packageNames` lookup prop) in `VoucherPicker` rows.
+
 ## 0.72.1
 
 ### Patch Changes
