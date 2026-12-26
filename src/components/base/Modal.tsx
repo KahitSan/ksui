@@ -15,7 +15,7 @@
 // sheet variant uses a <div> overlay so child popovers Portaled into
 // document.body still compose above the backdrop via z-index.
 
-import { JSX, onCleanup, onMount, splitProps } from "solid-js";
+import { JSX, Suspense, onCleanup, onMount, splitProps } from "solid-js";
 import { Portal } from "solid-js/web";
 import { autoFocusOnMount, lockPullToRefresh, unlockPullToRefresh, useFocusTrap } from "../../utils/dom";
 import { injectCSS } from "../../utils/inject-css";
@@ -54,7 +54,33 @@ const STYLE_CSS = `
 .ksui-modal-card.ksui-modal-card--flush,.ksui-modal-card:has(.ksui-modal-body),.ksui-modal-card:has(.ksui-modal-footer){padding:0;overflow:hidden;}
 .ksui-modal-body{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;padding:1rem;}
 .ksui-modal-footer{display:flex;flex:none;align-items:center;justify-content:flex-end;gap:0.5rem;padding:0.75rem 1rem;border-top:1px solid var(--ksui-modal-footer-border,var(--ks-border,rgba(39,39,42,0.5)));}
+.ksui-modal-suspense{display:flex;flex-direction:column;gap:0.75rem;padding:1rem;background:var(--ksui-modal-bg,var(--ks-overlay-surface,#18181b));}
+.ksui-modal-card:not(.ksui-modal-card--flush):not(:has(.ksui-modal-body)):not(:has(.ksui-modal-footer))>.ksui-modal-suspense{padding:0;}
+.ksui-modal-suspense-bar{height:0.875rem;border-radius:0.375rem;background:var(--ks-surface-raised,#1a1a1a);animation:ksui-modal-pulse 1.5s cubic-bezier(0.4,0,0.6,1) infinite;}
+.ksui-modal-suspense-bar--title{height:1.25rem;width:45%;}
+.ksui-modal-suspense-bar--wide{width:100%;}
+.ksui-modal-suspense-bar--mid{width:78%;}
+.ksui-modal-suspense-bar--short{width:55%;}
+@keyframes ksui-modal-pulse{0%,100%{opacity:1;}50%{opacity:0.45;}}
+@media (prefers-reduced-motion:reduce){.ksui-modal-suspense-bar{animation:none;}}
 `;
+
+function ModalSuspenseFallback(): JSX.Element {
+  return (
+    <div
+      class="ksui-modal-suspense"
+      role="status"
+      aria-busy="true"
+      aria-label="Loading"
+      data-testid="modal-suspense-fallback"
+    >
+      <div class="ksui-modal-suspense-bar ksui-modal-suspense-bar--title" />
+      <div class="ksui-modal-suspense-bar ksui-modal-suspense-bar--wide" />
+      <div class="ksui-modal-suspense-bar ksui-modal-suspense-bar--mid" />
+      <div class="ksui-modal-suspense-bar ksui-modal-suspense-bar--short" />
+    </div>
+  );
+}
 
 export interface ModalProps {
   /** Fired on Escape, backdrop click, or any other dismissal trigger. */
@@ -71,6 +97,8 @@ export interface ModalProps {
   padding?: "default" | "none";
   /** Optional accessible name for the dialog. */
   ariaLabel?: string;
+  /** Optional local Suspense fallback so suspended modal children never blank the parent page. */
+  suspenseFallback?: JSX.Element;
   children: JSX.Element;
 }
 
@@ -121,6 +149,7 @@ export function Modal(props: ModalProps): JSX.Element {
     "tone",
     "padding",
     "ariaLabel",
+    "suspenseFallback",
     "children",
   ]);
   // Variant is read once at mount; call sites pick it statically.
@@ -193,7 +222,17 @@ function DialogModal(local: LocalProps): JSX.Element {
           {/* Value is a closure over dialogEl, not its value at Provider-creation
               time — dialogEl is still undefined here (ref hasn't fired yet), but
               every popover reads this accessor lazily, well after mount. */}
-          <ModalLayerProvider value={() => dialogEl ?? null}>{local.children}</ModalLayerProvider>
+          <ModalLayerProvider value={() => dialogEl ?? null}>
+            <Suspense
+              fallback={
+                local.suspenseFallback !== undefined
+                  ? local.suspenseFallback
+                  : <ModalSuspenseFallback />
+              }
+            >
+              {local.children}
+            </Suspense>
+          </ModalLayerProvider>
         </div>
       </dialog>
     </Portal>
@@ -254,7 +293,15 @@ function SheetModal(local: LocalProps, size?: ModalSize): JSX.Element {
           class={`ksui-modal-sheet-card${local.tone === "danger" ? " danger" : ""}`}
           style={{ "max-width": SIZE_MAX_WIDTH[size ?? "3xl"] }}
         >
-          {local.children}
+          <Suspense
+            fallback={
+              local.suspenseFallback !== undefined
+                ? local.suspenseFallback
+                : <ModalSuspenseFallback />
+            }
+          >
+            {local.children}
+          </Suspense>
         </div>
       </div>
     </Portal>

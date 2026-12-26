@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { createSignal, type JSX } from "solid-js";
 import { fireEvent, render, screen } from "@solidjs/testing-library";
-import type { JSX } from "solid-js";
 import { ResourcePage } from "./ResourcePage";
 import type { ResourceRow, ResourceUiSpec } from "./spec";
 
@@ -82,6 +82,7 @@ async function openDetail(fetchImpl: ReturnType<typeof fetchFor>, rowName: strin
   await screen.findByText(rowName);
   fireEvent.click(screen.getByText(rowName));
   await screen.findByTestId("resources-detail-modal");
+  await vi.waitFor(() => expect(screen.queryByTestId("resources-detail-skeleton")).toBeNull());
   expect(fetchImpl).toHaveBeenCalledWith("/api/resources/1", expect.anything());
 }
 
@@ -134,6 +135,7 @@ describe("ResourcePage permission gates and mutation failures", () => {
     await screen.findByText(ARCHIVED.name as string);
     fireEvent.click(screen.getByText(ARCHIVED.name as string));
     await screen.findByTestId("resources-detail-modal");
+    await vi.waitFor(() => expect(screen.queryByTestId("resources-detail-skeleton")).toBeNull());
     expect(screen.queryByTitle("Restore")).toBeNull();
   });
 
@@ -149,6 +151,7 @@ describe("ResourcePage permission gates and mutation failures", () => {
     await screen.findByText(ARCHIVED.name as string);
     fireEvent.click(screen.getByText(ARCHIVED.name as string));
     await screen.findByTestId("resources-detail-modal");
+    await vi.waitFor(() => expect(screen.queryByTestId("resources-detail-skeleton")).toBeNull());
     expect(screen.getByTitle("Restore")).toBeTruthy();
   });
 
@@ -169,6 +172,7 @@ describe("ResourcePage permission gates and mutation failures", () => {
     await screen.findByText(ARCHIVED.name as string);
     fireEvent.click(screen.getByText(ARCHIVED.name as string));
     await screen.findByTestId("resources-detail-modal");
+    await vi.waitFor(() => expect(screen.queryByTestId("resources-detail-skeleton")).toBeNull());
     fireEvent.click(screen.getByTitle("Restore"));
     expect(await screen.findByText("PATCH failed visibly")).toBeTruthy();
   });
@@ -346,5 +350,153 @@ describe("ResourcePage status pill visibility", () => {
     expect(activePill.className).toContain("--ks-success-bg");
     expect(activePill.className).not.toContain("/20");
     expect(archivedPill.className).toContain("--ks-surface-raised");
+  });
+});
+
+describe("ResourcePage non-blocking openDetail and reactive spec", () => {
+  it("opens the detail modal synchronously with a shimmer skeleton before GET /:id resolves", async () => {
+    let resolveDetail!: (res: Response) => void;
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/api/resources/1")) {
+        return new Promise<Response>((resolve) => {
+          resolveDetail = resolve;
+        });
+      }
+      return new Response(JSON.stringify({ data: [ACTIVE], total: 1 }), { status: 200 });
+    });
+
+    render(() => <ResourcePage spec={SPEC} host={host(() => true)} fetchImpl={fetchImpl} />);
+    await screen.findByText(ACTIVE.name as string);
+
+    fireEvent.click(screen.getByText(ACTIVE.name as string));
+    expect(screen.getByTestId("resources-detail-modal")).toBeTruthy();
+    expect(screen.getByTestId("resources-detail-skeleton")).toBeTruthy();
+
+    resolveDetail(new Response(JSON.stringify(ACTIVE), { status: 200 }));
+    await vi.waitFor(() => expect(screen.queryByTestId("resources-detail-skeleton")).toBeNull());
+    expect(screen.getByTestId("resources-detail-modal").textContent).toContain("Active resource");
+  });
+
+  it("discards stale detail responses when closed early or switched to another row", async () => {
+    const resolvers = new Map<string, (res: Response) => void>();
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/api/resources/1") || url.includes("/api/resources/2")) {
+        return new Promise<Response>((resolve) => {
+          resolvers.set(url, resolve);
+        });
+      }
+      return new Response(JSON.stringify({ data: [ACTIVE, ARCHIVED], total: 2 }), { status: 200 });
+    });
+
+    render(() => <ResourcePage spec={SPEC} host={host(() => true)} fetchImpl={fetchImpl} />);
+    await screen.findByText(ACTIVE.name as string);
+
+    fireEvent.click(screen.getByText(ACTIVE.name as string));
+    expect(screen.getByTestId("resources-detail-modal")).toBeTruthy();
+
+    // Close early before row 1 resolves.
+    fireEvent.click(screen.getByLabelText("Close"));
+    expect(screen.queryByTestId("resources-detail-modal")).toBeNull();
+    resolvers.get("/api/resources/1")!(new Response(JSON.stringify(ACTIVE), { status: 200 }));
+    await new Promise<void>((r) => setTimeout(r, 0));
+    expect(screen.queryByTestId("resources-detail-modal")).toBeNull();
+
+    // Reopen row 1, then immediately switch to row 2 before either resolves.
+    fireEvent.click(screen.getByText(ACTIVE.name as string));
+    const dialog = screen.getByTestId("resources-detail-modal");
+    expect(dialog).toBeTruthy();
+    const staleResolver = resolvers.get("/api/resources/1")!;
+
+    fireEvent.click(screen.getByLabelText("Close"));
+    fireEvent.click(screen.getByText(ARCHIVED.name as string));
+    resolvers.get("/api/resources/2")!(new Response(JSON.stringify(ARCHIVED), { status: 200 }));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("resources-detail-modal").textContent).toContain("Archived resource"),
+    );
+
+    staleResolver(new Response(JSON.stringify(ACTIVE), { status: 200 }));
+    await new Promise<void>((r) => setTimeout(r, 0));
+    expect(screen.getByTestId("resources-detail-modal").textContent).toContain("Archived resource");
+  });
+
+  it("shows a danger Alert with Retry when GET /:id fails", async () => {
+    let attempts = 0;
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/api/resources/1")) {
+        attempts += 1;
+        if (attempts === 1) {
+          return new Response(JSON.stringify({ error: "Server exploded" }), {
+            status: 500,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return new Response(JSON.stringify(ACTIVE), { status: 200 });
+      }
+      return new Response(JSON.stringify({ data: [ACTIVE], total: 1 }), { status: 200 });
+    });
+
+    render(() => <ResourcePage spec={SPEC} host={host(() => true)} fetchImpl={fetchImpl} />);
+    await screen.findByText(ACTIVE.name as string);
+
+    fireEvent.click(screen.getByText(ACTIVE.name as string));
+    const alert = await screen.findByTestId("resources-detail-error");
+    expect(alert.getAttribute("role")).toBe("alert");
+    expect(alert.textContent).toContain("Server exploded");
+
+    fireEvent.click(screen.getByText("Retry"));
+    await vi.waitFor(() => {
+      expect(screen.queryByTestId("resources-detail-error")).toBeNull();
+      expect(screen.queryByTestId("resources-detail-skeleton")).toBeNull();
+      expect(screen.getByTestId("resources-detail-modal").textContent).toContain("Active resource");
+    });
+    expect(attempts).toBe(2);
+  });
+
+  it("updates filter options and pageLength reactively without remounting the table", async () => {
+    const [pageLength, setPageLength] = createSignal(10);
+    const [tagOptions, setTagOptions] = createSignal([{ value: "", label: "All tags" }]);
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL) =>
+      new Response(JSON.stringify({ data: [ACTIVE], total: 1 }), { status: 200 }),
+    );
+
+    render(() => (
+      <ResourcePage
+        spec={{
+          ...SPEC,
+          pageLength: pageLength(),
+          filters: [
+            {
+              type: "select",
+              param: "tag",
+              default: "",
+              options: tagOptions(),
+            },
+          ],
+        }}
+        host={host(() => true)}
+        fetchImpl={fetchImpl}
+      />
+    ));
+
+    await screen.findByText(ACTIVE.name as string);
+    const tableBefore = document.querySelector(".ksui-datatable");
+    expect(screen.queryByRole("option", { name: "VIP" })).toBeNull();
+
+    setTagOptions([
+      { value: "", label: "All tags" },
+      { value: "vip", label: "VIP" },
+    ]);
+    setPageLength(25);
+
+    expect(await screen.findByRole("option", { name: "VIP" })).toBeTruthy();
+    expect(document.querySelector(".ksui-datatable")).toBe(tableBefore);
+    await vi.waitFor(() =>
+      expect(
+        fetchImpl.mock.calls.some((args) => String(args[0]).includes("limit=25")),
+      ).toBe(true),
+    );
   });
 });

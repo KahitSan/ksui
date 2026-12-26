@@ -319,7 +319,21 @@ function MentionHoverCard(props: { clientId: number; name: string }): JSX.Elemen
           onMouseEnter={() => clearTimers()}
           onMouseLeave={handleLeave}
         >
-          <Show when={!loading() && data()} fallback={<span class="text-[var(--ks-fg-muted,#a1a1aa)]">Loading…</span>}>
+          <Show
+            when={!loading() && data()}
+            fallback={
+              <span
+                class="block space-y-1.5"
+                role="status"
+                aria-busy="true"
+                aria-label="Loading"
+                data-testid="mention-hover-skeleton"
+              >
+                <span class="block h-3 w-3/4 rounded bg-[var(--ks-surface-raised,#1a1a1a)] animate-pulse motion-reduce:animate-none" />
+                <span class="block h-2.5 w-1/2 rounded bg-[var(--ks-surface-raised,#1a1a1a)] animate-pulse motion-reduce:animate-none" />
+              </span>
+            }
+          >
             {(c) => (
               <span class="block">
                 <span class="block font-medium text-[var(--ks-fg,#ffffff)]">{c().name_raw}</span>

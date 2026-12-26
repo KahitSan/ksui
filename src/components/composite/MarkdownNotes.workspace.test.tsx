@@ -57,4 +57,23 @@ describe("MarkdownNotes mention card and workspaces", () => {
     await new Promise((done) => setTimeout(done, 0));
     expect(document.body.textContent).not.toContain("Client of 3");
   });
+
+  it("renders a shimmer skeleton instead of bare Loading text while mention card fetches", async () => {
+    configurePermissions(() => true);
+    configureActiveWorkspace(() => 99);
+    let reply!: (value: Response) => void;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((done) => (reply = done))));
+    render(() => <MarkdownNotes value="@[LoadingSample](client:12)" />);
+    fireEvent.focus(screen.getByTestId("mention-chip"));
+
+    const skeleton = await screen.findByTestId("mention-hover-skeleton");
+    expect(skeleton.getAttribute("aria-busy")).toBe("true");
+    expect(screen.getByTestId("mention-hover-card").textContent).not.toContain("Loading…");
+
+    reply(answer("Loaded Client"));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("mention-hover-card").textContent).toContain("Loaded Client"),
+    );
+    expect(screen.queryByTestId("mention-hover-skeleton")).toBeNull();
+  });
 });

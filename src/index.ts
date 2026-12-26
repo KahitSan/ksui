@@ -457,6 +457,13 @@ export {
   type RetryableLoadState,
 } from "./utils/retryable-load";
 export {
+  createSafeQuery,
+  type SafeQueryStatus,
+  type SafeQueryContext,
+  type CreateSafeQueryOptions,
+  type SafeQueryResult,
+} from "./utils/safe-query";
+export {
   useLiveEvents,
   useLiveResource,
   DEFAULT_LIVE_EVENTS_URL,

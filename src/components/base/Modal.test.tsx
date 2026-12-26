@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render } from "@solidjs/testing-library";
+import { createResource, Suspense } from "solid-js";
+import { cleanup, render, screen } from "@solidjs/testing-library";
 import { checkPattern } from "../../test/check-pattern";
 import Modal, { ModalBody, ModalFooter } from "./Modal";
 import ModalHeader from "./ModalHeader";
@@ -185,5 +186,72 @@ describe("Modal", () => {
     const darkFg = "#" + "ffffff";
     expect(css).toMatch(new RegExp(`\\.ksui-modal-dialog\\{[^}]*color:var\\(--ks-fg,${darkFg}\\)`));
     expect(css).toMatch(new RegExp(`\\.ksui-modal-sheet-overlay\\{[^}]*color:var\\(--ks-fg,${darkFg}\\)`));
+  });
+
+  it("isolates suspended child resources in default variant without blanking parent Suspense", async () => {
+    let resolveData!: (value: string) => void;
+    const AsyncChild = () => {
+      const [data] = createResource(
+        () => new Promise<string>((resolve) => (resolveData = resolve)),
+      );
+      return <p data-testid="modal-async-content">{data()}</p>;
+    };
+
+    render(() => (
+      <Suspense fallback={<div data-testid="parent-blank">parent blank</div>}>
+        <div data-testid="parent-shell">parent shell</div>
+        <Modal onClose={() => {}} ariaLabel="Async dialog">
+          <AsyncChild />
+        </Modal>
+      </Suspense>
+    ));
+
+    expect(screen.getByTestId("parent-shell")).toBeTruthy();
+    expect(screen.queryByTestId("parent-blank")).toBeNull();
+    const fallback = screen.getByTestId("modal-suspense-fallback");
+    expect(fallback.getAttribute("aria-busy")).toBe("true");
+    expect(fallback.textContent).not.toContain("Loading");
+
+    resolveData("Loaded inside dialog");
+    expect((await screen.findByTestId("modal-async-content")).textContent).toBe(
+      "Loaded inside dialog",
+    );
+    expect(screen.queryByTestId("modal-suspense-fallback")).toBeNull();
+    expect(screen.queryByTestId("parent-blank")).toBeNull();
+  });
+
+  it("isolates suspended child resources in sheet variant and honors custom suspenseFallback", async () => {
+    let resolveData!: (value: string) => void;
+    const AsyncChild = () => {
+      const [data] = createResource(
+        () => new Promise<string>((resolve) => (resolveData = resolve)),
+      );
+      return <p data-testid="sheet-async-content">{data()}</p>;
+    };
+
+    render(() => (
+      <Suspense fallback={<div data-testid="parent-blank">parent blank</div>}>
+        <div data-testid="parent-shell">parent shell</div>
+        <Modal
+          variant="sheet"
+          onClose={() => {}}
+          ariaLabel="Async sheet"
+          suspenseFallback={<div data-testid="custom-sheet-skeleton">skeleton</div>}
+        >
+          <AsyncChild />
+        </Modal>
+      </Suspense>
+    ));
+
+    expect(screen.getByTestId("parent-shell")).toBeTruthy();
+    expect(screen.queryByTestId("parent-blank")).toBeNull();
+    expect(screen.getByTestId("custom-sheet-skeleton")).toBeTruthy();
+
+    resolveData("Loaded inside sheet");
+    expect((await screen.findByTestId("sheet-async-content")).textContent).toBe(
+      "Loaded inside sheet",
+    );
+    expect(screen.queryByTestId("custom-sheet-skeleton")).toBeNull();
+    expect(screen.queryByTestId("parent-blank")).toBeNull();
   });
 });
