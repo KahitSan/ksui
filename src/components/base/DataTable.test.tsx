@@ -155,3 +155,18 @@ describe("DataTable mobile FilterDropdown backdrop", () => {
     expect(screen.queryByTestId("datatable-filter-backdrop")).toBeNull();
   });
 });
+
+describe("DataTable mobile controls wrapping", () => {
+  it("wraps toolbar controls and lets the search input shrink inside narrow viewports", async () => {
+    vi.resetModules();
+    document.getElementById("ksui-datatable-style")?.remove();
+    const { DataTable: FreshDataTable } = await import("./DataTable");
+    render(() => <FreshDataTable columns={COLUMNS} data={DATA} />);
+    const style = document.getElementById("ksui-datatable-style")?.textContent ?? "";
+    expect(style).toMatch(/\.ksui-datatable-controls\{[^}]*flex-wrap:wrap/);
+    expect(style).toMatch(/\.ksui-datatable-controls\{[^}]*max-width:100%/);
+    expect(style).toMatch(/\.ksui-datatable-controls\{[^}]*min-width:0/);
+    expect(style).toMatch(/\.ksui-datatable-search-wrap\{[^}]*flex:1 1 10rem;min-width:0/);
+    expect(style).toMatch(/@media \(min-width:640px\)\{\.ksui-datatable-search-wrap\{flex:0 0 auto;\}/);
+  });
+});
