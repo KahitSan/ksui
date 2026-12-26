@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.73.1
+
+### Patch Changes
+
+- 91f909d: Add dimmed backdrops to `DatePicker` popovers and `DataTable` mobile filter menus, prevent `DatePicker` trigger labels from wrapping on narrow viewports, keep `DataTable` mobile filter menus open while interacting with controls, and center `DataTable` empty states outside the horizontal scroll container so they never clip on mobile.
+
 ## 0.73.0
 
 ### Minor Changes
