@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.73.2
+
+### Patch Changes
+
+- b81ea5d: Allow DataTable toolbar controls to wrap and let the search input shrink inside narrow mobile viewports instead of overflowing past the card border.
+
 ## 0.73.1
 
 ### Patch Changes
