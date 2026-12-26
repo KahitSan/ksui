@@ -97,4 +97,61 @@ describe("DataTable emptyContent", () => {
     render(() => <DataTable columns={COLUMNS} data={[]} emptyMessage="No data yet." />);
     expect(await screen.findByText("No data yet.")).toBeTruthy();
   });
+
+  it("renders the empty state outside the horizontal scroll container", async () => {
+    const { container } = render(() => (
+      <DataTable columns={COLUMNS} data={[]} emptyMessage="No data yet." />
+    ));
+    const emptyEl = (await screen.findByText("No data yet.")).closest(".ksui-datatable-empty");
+    expect(emptyEl).toBeTruthy();
+    expect(emptyEl?.closest(".ksui-datatable-scroll")).toBeNull();
+    expect(container.querySelector(".ksui-datatable")?.contains(emptyEl!)).toBe(true);
+  });
+});
+
+describe("DataTable mobile FilterDropdown backdrop", () => {
+  it("renders a dimmed backdrop, stays open when interacting inside the menu, and closes on backdrop or Escape", async () => {
+    const parentClick = vi.fn();
+    render(() => (
+      <div onClick={parentClick}>
+        <DataTable
+          columns={COLUMNS}
+          data={DATA}
+          filters={
+            <select aria-label="Staff">
+              <option value="">All staff</option>
+              <option value="u1">Alex</option>
+            </select>
+          }
+        />
+      </div>
+    ));
+
+    const toggle = screen.getByRole("button", { name: "Filter" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByTestId("datatable-filter-backdrop")).toBeNull();
+
+    await fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    const backdrop = screen.getByTestId("datatable-filter-backdrop");
+    expect(backdrop).toBeTruthy();
+
+    // Clicking inside the filter menu must not collapse it
+    const menuSelect = backdrop.parentElement!.querySelector("select")!;
+    await fireEvent.click(menuSelect);
+    expect(screen.getByTestId("datatable-filter-backdrop")).toBeTruthy();
+
+    // Clicking the backdrop closes only the menu (not an ancestor click handler)
+    parentClick.mockClear();
+    await fireEvent.click(backdrop);
+    expect(screen.queryByTestId("datatable-filter-backdrop")).toBeNull();
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(parentClick).not.toHaveBeenCalled();
+
+    // Escape closes the menu too
+    await fireEvent.click(toggle);
+    expect(screen.getByTestId("datatable-filter-backdrop")).toBeTruthy();
+    await fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByTestId("datatable-filter-backdrop")).toBeNull();
+  });
 });

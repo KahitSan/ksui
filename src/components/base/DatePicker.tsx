@@ -84,12 +84,13 @@ const STYLE_ID = "ksui-datepicker-style";
 
 const DATEPICKER_CSS = `
 .ksui-datepicker{position:relative;display:flex;align-items:center;gap:0.25rem;}
-.ksui-datepicker-trigger{display:inline-flex;cursor:pointer;align-items:center;gap:0.5rem;border-radius:0.5rem;border:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));background:var(--ksui-dt-control-bg,var(--ks-input-bg,#18181b));padding:0.5rem 0.75rem;font-size:0.75rem;line-height:1rem;color:var(--ksui-dt-text,var(--ks-fg-muted,#a1a1aa));transition:color 0.15s ease,background-color 0.15s ease,border-color 0.15s ease;}
+.ksui-datepicker-trigger{display:inline-flex;cursor:pointer;align-items:center;gap:0.5rem;white-space:nowrap;border-radius:0.5rem;border:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));background:var(--ksui-dt-control-bg,var(--ks-input-bg,#18181b));padding:0.5rem 0.75rem;font-size:0.75rem;line-height:1rem;color:var(--ksui-dt-text,var(--ks-fg-muted,#a1a1aa));transition:color 0.15s ease,background-color 0.15s ease,border-color 0.15s ease;}
 .ksui-datepicker-trigger:hover:not(:disabled){color:var(--ksui-dt-fg,var(--ks-fg,#ffffff));}
 .ksui-datepicker-trigger:disabled{cursor:not-allowed;opacity:0.5;}
 .ksui-datepicker-trigger-active{border-color:var(--ksui-dp-trigger-active-border,color-mix(in srgb, var(--ks-primary, #c9a961) 40%, transparent));background:var(--ksui-dp-trigger-active-bg,color-mix(in srgb, var(--ks-primary, #c9a961) 10%, transparent));color:var(--ksui-dp-trigger-active-text,var(--ks-accent,#fbbf24));}
 .ksui-datepicker-clear-btn{border-radius:0.25rem;padding:0.25rem;color:var(--ksui-dt-muted,var(--ks-fg-subtle,#71717a));background:transparent;border:0;cursor:pointer;display:inline-flex;transition:color 0.15s ease,background-color 0.15s ease;}
 .ksui-datepicker-clear-btn:hover{background:var(--ksui-dp-row-hover,var(--ks-border,rgba(39,39,42,0.5)));color:var(--ksui-dt-fg,var(--ks-fg,#ffffff));}
+.ksui-datepicker-backdrop{position:fixed;inset:0;z-index:59;background:var(--ks-overlay,rgba(0,0,0,0.7));backdrop-filter:blur(2px);}
 .ksui-datepicker-popover{position:fixed;z-index:60;overflow-y:auto;border-radius:0.75rem;border:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));background:var(--ksui-dt-control-bg,var(--ks-input-bg,#18181b));box-shadow:0 25px 50px -12px rgba(0,0,0,0.5);}
 .ksui-datepicker-section{padding:0.75rem;}
 .ksui-datepicker-section-bordered{border-bottom:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));padding:0.75rem;}
@@ -281,6 +282,7 @@ export default function DatePicker(props: DatePickerProps) {
   // otherwise clicks inside the calendar grid would dismiss it because the
   // wrapper no longer contains the portaled panel.
   let popoverPanelRef: HTMLDivElement | undefined;
+  let backdropRef: HTMLDivElement | undefined;
   let triggerRef: HTMLButtonElement | undefined;
 
   const todayStrNow = () => todayDateStr(props.timeZone);
@@ -604,7 +606,8 @@ export default function DatePicker(props: DatePickerProps) {
       !popoverRef.contains(e.target as Node) &&
       triggerRef &&
       !triggerRef.contains(e.target as Node) &&
-      (!popoverPanelRef || !popoverPanelRef.contains(e.target as Node))
+      (!popoverPanelRef || !popoverPanelRef.contains(e.target as Node)) &&
+      (!backdropRef || !backdropRef.contains(e.target as Node))
     ) {
       setOpen(false);
     }
@@ -752,6 +755,19 @@ export default function DatePicker(props: DatePickerProps) {
           (sheet modals use clip-path corners) doesn't clip the calendar. */}
       <Show when={open()}>
         <Portal mount={popoverMount()}>
+          <div
+            ref={(el) => {
+              backdropRef = el;
+            }}
+            class="ksui-datepicker-backdrop"
+            data-testid="datepicker-backdrop"
+            aria-hidden="true"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              closePicker();
+            }}
+          />
           <div
             ref={(el) => {
               popoverPanelRef = el;

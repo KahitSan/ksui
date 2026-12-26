@@ -275,4 +275,35 @@ describe("DatePicker", () => {
       }
     });
   });
+
+  describe("backdrop and trigger wrapping", () => {
+    it("renders a dimmed backdrop when open and closes only the picker on backdrop click", async () => {
+      const parentClick = vi.fn();
+      render(() => (
+        <div onClick={parentClick}>
+          <DatePicker value={null} onChange={() => {}} />
+        </div>
+      ));
+
+      expect(screen.queryByTestId("datepicker-backdrop")).toBeNull();
+      await fireEvent.click(screen.getByText("Pick date"));
+      const backdrop = screen.getByTestId("datepicker-backdrop");
+      expect(backdrop).toBeTruthy();
+      expect(screen.getByTestId("datepicker-popover")).toBeTruthy();
+      parentClick.mockClear();
+
+      await fireEvent.click(backdrop);
+      expect(screen.queryByTestId("datepicker-popover")).toBeNull();
+      expect(screen.queryByTestId("datepicker-backdrop")).toBeNull();
+      expect(parentClick).not.toHaveBeenCalled();
+    });
+
+    it("prevents the trigger label from wrapping and uses --ks-overlay for the backdrop", async () => {
+      const { readFileSync } = await import("node:fs");
+      const { resolve } = await import("node:path");
+      const source = readFileSync(resolve(process.cwd(), "src/components/base/DatePicker.tsx"), "utf8");
+      expect(source).toMatch(/\.ksui-datepicker-trigger\{[^}]*white-space:nowrap/);
+      expect(source).toMatch(/\.ksui-datepicker-backdrop\{[^}]*var\(--ks-overlay/);
+    });
+  });
 });
