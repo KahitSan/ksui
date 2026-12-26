@@ -31,7 +31,7 @@ recognized as exclusions.
   palette array itself is exempt — the rest of the file's surface/text
   literals (e.g. the `text-zinc-300` fallback-initial styling) still need
   tokens.
-- `src/components/base/DatePicker.tsx:134` — the toggle-switch knob is
+- `src/components/base/date-picker-styles.ts:53` — the toggle-switch knob is
   intentionally solid white (`background:#ffffff`) regardless of theme, like
   a native OS switch: it must read against both the off-track
   (`--ks-border-strong`) and on-track (`--ks-primary`, color-mixed) colors in
@@ -79,7 +79,7 @@ recognized as exclusions.
   surface), documented in the file's own header comment; converting them to
   theme tokens would make the close button fade against a light theme's
   photo-viewer backdrop instead of staying a fixed overlay control.
-- `src/components/base/DataTable.tsx:101-111` — the card + filter-menu
+- `src/components/base/DataTable.tsx:101-115` — the card + filter-menu
   neutral elevation shadows (`0 1px 2px rgba(0,0,0,0.3)`, `0 8px 20px -10px
   rgba(0,0,0,0.5)`, `0 20px 25px -5px rgba(0,0,0,0.4)`, `0 8px 10px -6px
   rgba(0,0,0,0.4)`) don't match any `--ks-shadow-*` token as a whole value
@@ -89,7 +89,7 @@ recognized as exclusions.
   (`0 25px 50px -12px rgba(0,0,0,0.6)`, both the sheet and dialog variants)
   doesn't match any `--ks-shadow-*` token as a whole value (rule 5); the
   backdrop scrim on the same block is tokenized (`--ks-overlay`).
-- `src/components/base/DatePicker.tsx:93` — the popover's elevation shadow
+- `src/components/base/date-picker-styles.ts:12` — the popover's elevation shadow
   (`0 25px 50px -12px rgba(0,0,0,0.5)`) doesn't match any `--ks-shadow-*`
   token as a whole value (rule 5); every surface/border color on the same
   rule is tokenized.

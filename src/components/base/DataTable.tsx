@@ -38,6 +38,8 @@ import {
   type JSX,
   type ParentComponent,
 } from "solid-js";
+import { Portal } from "solid-js/web";
+import { createPopupLayer } from "../../behaviors/popup-layer";
 import Search from "../../icons/search";
 import Filter from "../../icons/filter";
 import ChevronLeft from "../../icons/chevron-left";
@@ -108,7 +110,8 @@ const DATATABLE_CSS = `
 .ksui-datatable-filter-toggle-wrap{position:relative;}
 .ksui-datatable-filter-toggle{display:inline-flex;cursor:pointer;align-items:center;gap:0.5rem;border-radius:0.5rem;border:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));background:var(--ksui-dt-control-bg,var(--ks-input-bg,#18181b));padding:0.5rem 0.75rem;font-size:0.75rem;line-height:1rem;color:var(--ksui-dt-text,var(--ks-fg-muted,#a1a1aa));transition:color 0.15s ease;}
 .ksui-datatable-filter-toggle:hover{color:var(--ksui-dt-fg-strong,var(--ks-fg,#ffffff));}
-.ksui-datatable-filter-menu{position:absolute;left:0;top:100%;z-index:50;margin-top:0.5rem;border-radius:0.5rem;border:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));background:var(--ksui-dt-control-bg,var(--ks-input-bg,#18181b));padding:0.75rem;box-shadow:0 20px 25px -5px rgba(0,0,0,0.4),0 8px 10px -6px rgba(0,0,0,0.4);}
+.ksui-datatable-filter-backdrop{position:fixed;inset:0;z-index:59;background:var(--ks-overlay,rgba(0,0,0,0.7));backdrop-filter:blur(2px);}
+.ksui-datatable-filter-menu{position:fixed;z-index:60;overflow-y:auto;border-radius:0.5rem;border:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));background:var(--ksui-dt-control-bg,var(--ks-input-bg,#18181b));padding:0.75rem;box-shadow:0 20px 25px -5px rgba(0,0,0,0.4),0 8px 10px -6px rgba(0,0,0,0.4);}
 .ksui-datatable-filters-open{display:block;flex:1 1 0%;min-width:0;}
 .ksui-datatable-select{border-radius:0.375rem;border:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));background:var(--ksui-dt-control-bg,var(--ks-input-bg,#18181b));padding:0.5rem;font-size:0.75rem;line-height:1rem;color:var(--ksui-dt-text,var(--ks-fg-muted,#a1a1aa));}
 .ksui-datatable-search-wrap{position:relative;}
@@ -319,17 +322,53 @@ export interface DataTableProps<T extends DataTableRow> {
 // Mobile filter dropdown -- collapses the filter slot into a toggle menu.
 const FilterDropdown: ParentComponent = (props) => {
   const [open, setOpen] = createSignal(false);
+  let anchorRef: HTMLButtonElement | undefined;
+  let popupRef: HTMLDivElement | undefined;
+  const layer = createPopupLayer({
+    open,
+    onOpenChange: setOpen,
+    getAnchor: () => anchorRef,
+    getPopup: () => popupRef,
+    minWidth: 220,
+    restoreFocusOnEscape: true,
+  });
   return (
-    <div class="ksui-datatable-filter-toggle-wrap">
-      <button onClick={() => setOpen(!open())} class="ksui-datatable-filter-toggle">
+    <div class="ksui-datatable-filter-toggle-wrap" data-state={layer.stateAttr()}>
+      <button
+        ref={anchorRef}
+        type="button"
+        data-state={layer.stateAttr()}
+        aria-expanded={open()}
+        onClick={() => setOpen(!open())}
+        class="ksui-datatable-filter-toggle"
+      >
         <Filter size={14} />
         Filter
       </button>
       <Show when={open()}>
-        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
-        <div class="ksui-datatable-filter-menu" onClick={() => setOpen(false)}>
-          {props.children}
-        </div>
+        <Portal mount={layer.mount()}>
+          <div
+            class="ksui-datatable-filter-backdrop"
+            data-testid="datatable-filter-backdrop"
+            aria-hidden="true"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpen(false);
+            }}
+          />
+          <div
+            ref={(el) => {
+              popupRef = el;
+              layer.bindPopup(el);
+            }}
+            data-state={layer.stateAttr()}
+            class="ksui-datatable-filter-menu"
+            style={layer.style()}
+          >
+            {props.children}
+          </div>
+        </Portal>
       </Show>
     </div>
   );
@@ -834,17 +873,6 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
               </For>
             </Show>
 
-            {/* Empty state */}
-            <Show when={initialized() && !loading() && paginatedData().length === 0}>
-              <tr>
-                <td colSpan={columns().length} class="ksui-datatable-empty">
-                  {searchTerm()
-                    ? props.noResultsMessage || "No results found."
-                    : props.emptyContent?.() ?? (props.emptyMessage || "No data available.")}
-                </td>
-              </tr>
-            </Show>
-
             {/* Data rows */}
             <Show when={initialized() && paginatedData().length > 0}>
               <For each={paginatedData()}>
@@ -887,6 +915,15 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
           </tbody>
         </table>
       </div>
+
+      {/* Empty state — outside the horizontally scrolling table so it stays centered on narrow viewports */}
+      <Show when={initialized() && !loading() && paginatedData().length === 0}>
+        <div class="ksui-datatable-empty">
+          {searchTerm()
+            ? props.noResultsMessage || "No results found."
+            : props.emptyContent?.() ?? (props.emptyMessage || "No data available.")}
+        </div>
+      </Show>
 
       {/* Footer: Show more (loadMore mode) */}
       <Show when={loadMoreMode() && initialized()}>
