@@ -299,11 +299,13 @@ describe("DatePicker", () => {
     });
 
     it("prevents the trigger label from wrapping and uses --ks-overlay for the backdrop", async () => {
-      const { readFileSync } = await import("node:fs");
-      const { resolve } = await import("node:path");
-      const source = readFileSync(resolve(process.cwd(), "src/components/base/DatePicker.tsx"), "utf8");
-      expect(source).toMatch(/\.ksui-datepicker-trigger\{[^}]*white-space:nowrap/);
-      expect(source).toMatch(/\.ksui-datepicker-backdrop\{[^}]*var\(--ks-overlay/);
+      vi.resetModules();
+      document.getElementById("ksui-datepicker-style")?.remove();
+      const { default: FreshDatePicker } = await import("./DatePicker");
+      render(() => <FreshDatePicker value={null} onChange={() => {}} />);
+      const style = document.getElementById("ksui-datepicker-style")?.textContent ?? "";
+      expect(style).toMatch(/\.ksui-datepicker-trigger\{[^}]*white-space:nowrap/);
+      expect(style).toMatch(/\.ksui-datepicker-backdrop\{[^}]*var\(--ks-overlay/);
     });
   });
 });
