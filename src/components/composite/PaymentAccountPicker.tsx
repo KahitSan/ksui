@@ -204,13 +204,13 @@ export default function PaymentAccountPicker(props: PaymentAccountPickerProps): 
         aria-haspopup="listbox"
         aria-expanded={open()}
       >
-        <Show when={loading()} fallback={null}>
+        <Show when={loading() && !props.selected}>
           <Loader2 size={14} class="animate-spin text-[var(--ks-fg-subtle,#71717a)] shrink-0" aria-hidden="true" />
         </Show>
-        <Show when={!loading()}>
-          <Show
-            when={props.selected}
-            fallback={
+        <Show
+          when={props.selected}
+          fallback={
+            <Show when={!loading()}>
               <Show
                 when={noAccounts()}
                 fallback={
@@ -223,20 +223,28 @@ export default function PaymentAccountPicker(props: PaymentAccountPickerProps): 
                 <Banknote size={16} class="shrink-0 text-[var(--ks-fg-subtle,#71717a)]" aria-hidden="true" />
                 <span class="text-[var(--ks-fg-subtle,#71717a)] italic">No accessible accounts</span>
               </Show>
-            }
-          >
-            {(acct) => (
-              <>
-                <AccountAvatar account={acct()} size={28} />
-                <span class="flex-1 min-w-0">
-                  <span class="block truncate text-[var(--ks-fg,#ffffff)] font-medium">{acct().name}</span>
-                  <span class="block truncate text-[11px] text-[var(--ks-fg-subtle,#71717a)]">
-                    {TYPE_LABELS[acct().type] ?? acct().type}
-                  </span>
+            </Show>
+          }
+        >
+          {(acct) => (
+            <>
+              <AccountAvatar account={acct()} size={28} />
+              <span class="flex-1 min-w-0">
+                <span class="block truncate text-[var(--ks-fg,#ffffff)] font-medium">{acct().name}</span>
+                <span class="block truncate text-[11px] text-[var(--ks-fg-subtle,#71717a)]">
+                  {TYPE_LABELS[acct().type] ?? acct().type}
                 </span>
-              </>
-            )}
-          </Show>
+              </span>
+              <Show when={loading()}>
+                <Loader2
+                  size={14}
+                  data-testid="payment-account-picker-refresh-spinner"
+                  class="animate-spin text-[var(--ks-fg-subtle,#71717a)] shrink-0"
+                  aria-hidden="true"
+                />
+              </Show>
+            </>
+          )}
         </Show>
       </button>
 

@@ -397,6 +397,7 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
   const [searchTerm, setSearchTerm] = createSignal("");
   const [currentPage, setCurrentPage] = createSignal(1);
   const [itemsPerPage, setItemsPerPage] = createSignal(pageLength());
+  createEffect(on(pageLength, (next) => { setItemsPerPage(next); setCurrentPage(1); }, { defer: true }));
   const [sortBy, setSortBy] = createSignal<string | null>(null);
   const [sortDir, setSortDir] = createSignal<"asc" | "desc">("desc");
   const [dateFilter, setDateFilter] = createSignal<string | null>(null);

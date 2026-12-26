@@ -23,6 +23,7 @@ import X from "../../../icons/x";
 import Archive from "../../../icons/archive";
 import ArchiveRestore from "../../../icons/archive-restore";
 import Pencil from "../../../icons/pencil";
+import TriangleAlert from "../../../icons/triangle-alert";
 import SegmentedFilter from "../../base/SegmentedFilter";
 import Button from "../../base/Button";
 import Modal, { ModalBody } from "../../base/Modal";
@@ -161,9 +162,13 @@ export function ResourcePage<T extends ResourceRow>(
   );
   let refetchFn: RefetchApi | undefined;
 
+  const [detailId, setDetailId] = createSignal<number | null>(null);
   const [detailRow, setDetailRow] = createSignal<ResourceRow | null>(null);
+  const [detailLoading, setDetailLoading] = createSignal(false);
+  const [detailError, setDetailError] = createSignal("");
   const [editing, setEditing] = createSignal(false);
   const [createOpen, setCreateOpen] = createSignal(false);
+  let detailReqToken = 0;
 
   const [form, setForm] = createStore<Record<string, string>>(
     emptyFormValues(spec)
@@ -203,15 +208,47 @@ export function ResourcePage<T extends ResourceRow>(
   }
 
   async function openDetail(id: number) {
+    const token = ++detailReqToken;
+    // Open the modal synchronously on frame 0 before fetching the record.
+    setDetailId(id);
+    setDetailRow(null);
+    setDetailError("");
+    setDetailLoading(true);
+    setEditing(false);
+    setError("");
     try {
       const res = await doFetch(ep.one(id), reqInit());
-      if (res.ok) {
-        setDetailRow(await res.json());
-        setEditing(false);
+      if (token !== detailReqToken || detailId() !== id) return;
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: unknown };
+        const message =
+          typeof body.error === "string" && body.error
+            ? body.error
+            : "Could not load details. Try again.";
+        setDetailError(message);
+        return;
       }
+      const row = (await res.json()) as ResourceRow;
+      if (token !== detailReqToken || detailId() !== id) return;
+      setDetailRow(row);
     } catch {
-      /* ignore */
+      if (token !== detailReqToken || detailId() !== id) return;
+      setDetailError(spec.labels.networkError);
+    } finally {
+      if (token === detailReqToken && detailId() === id) {
+        setDetailLoading(false);
+      }
     }
+  }
+
+  function closeDetail() {
+    detailReqToken++;
+    setDetailId(null);
+    setDetailRow(null);
+    setDetailLoading(false);
+    setDetailError("");
+    setEditing(false);
+    setError("");
   }
 
   function startEdit() {
@@ -308,7 +345,7 @@ export function ResourcePage<T extends ResourceRow>(
         setError(err.error || "Failed to archive item");
         return;
       }
-      setDetailRow(null);
+      closeDetail();
       refetchFn?.refetch();
     } catch {
       setError(spec.labels.networkError);
@@ -435,26 +472,26 @@ export function ResourcePage<T extends ResourceRow>(
           searching={true}
           ordering={true}
           paging={true}
-          pageLength={spec.pageLength}
-          lengthMenu={spec.lengthMenu ? [...spec.lengthMenu] : undefined}
+          pageLength={props.spec.pageLength}
+          lengthMenu={props.spec.lengthMenu ? [...props.spec.lengthMenu] : undefined}
           searchPlaceholder={spec.labels.searchPlaceholder}
           emptyMessage={spec.labels.empty}
           noResultsMessage={listError()?.message ?? spec.labels.noResults}
           emptyContent={listError() ? listErrorState : undefined}
           filters={
             <div class="flex items-center gap-2 flex-wrap">
-              <For each={spec.filters ?? []}>
+              <For each={props.spec.filters ?? []}>
                 {(f) =>
                   f.type === "segmented" ? (
                     <SegmentedFilter
                       options={[...f.options]}
-                      value={filterState[f.param]}
+                      value={filterState[f.param] ?? f.default}
                       onChange={(v: string) => setFilterState(f.param, v)}
                       testIdPrefix={f.testIdPrefix}
                     />
                   ) : (
                     <select
-                      value={filterState[f.param]}
+                      value={filterState[f.param] ?? f.default}
                       onChange={(e) =>
                         setFilterState(f.param, e.currentTarget.value)
                       }
@@ -518,100 +555,159 @@ export function ResourcePage<T extends ResourceRow>(
       </Show>
 
       {/* Detail / edit modal */}
-      <Show when={detailRow()}>
-        {(row) => {
-          const closeDetail = () => {
-            setDetailRow(null);
-            setEditing(false);
-          };
-          return (
-            <Modal onClose={closeDetail} size="lg">
-              <div
-                data-testid={`${spec.testIdPrefix}-detail-modal`}
-                class="flex flex-col min-h-0 overflow-hidden"
-              >
-                <ModalHeader
-                  title={() => (
-                    <div class="flex items-center justify-between gap-2 min-w-0">
-                      <span class="truncate">
-                        {editing()
-                          ? spec.labels.editTitle
-                          : String(row()[spec.labels.titleField] ?? "")}
-                      </span>
-                      <Show
-                        when={
-                          !editing() &&
-                          (canEdit() ||
-                            (row()[spec.softDeleteField] ? canDelete() : canRestore()))
-                        }
-                      >
-                        <div class="flex items-center gap-1 shrink-0">
-                          <Show when={canEdit()}>
-                            <button
-                              type="button"
-                              onClick={startEdit}
-                              class="text-[var(--ks-fg-subtle,#71717a)] hover:text-[var(--ks-accent,#fbbf24)] cursor-pointer p-1"
-                              title="Edit"
-                              aria-label="Edit"
-                            >
-                              <Pencil size={16} />
-                            </button>
-                          </Show>
-                          <Show when={row()[spec.softDeleteField] ? canDelete() : canRestore()}>
-                            {row()[spec.softDeleteField] ? (
-                              <button
-                                type="button"
-                                onClick={() => handleArchive(row().id)}
-                                class="text-[var(--ks-fg-subtle,#71717a)] hover:text-[var(--ks-danger-fg,#f87171)] cursor-pointer p-1"
-                                title="Archive"
-                                aria-label="Archive"
-                              >
-                                <Archive size={16} />
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => handleRestore(row().id)}
-                                class="text-[var(--ks-fg-subtle,#71717a)] hover:text-[var(--ks-success-fg,#34d399)] cursor-pointer p-1"
-                                title="Restore"
-                                aria-label="Restore"
-                              >
-                                <ArchiveRestore size={16} />
-                              </button>
-                            )}
-                          </Show>
-                        </div>
-                      </Show>
-                    </div>
-                  )}
-                  onClose={closeDetail}
-                />
-                <ModalBody>
-                  <Show when={!editing() && error()}>
-                    <div role="alert" class="mb-4 text-sm text-[var(--ks-danger-fg,#f87171)]">
-                      {error()}
-                    </div>
+      <Show when={detailId() !== null}>
+        <Modal onClose={closeDetail} size="lg" ariaLabel="Details">
+          <div
+            data-testid={`${spec.testIdPrefix}-detail-modal`}
+            class="flex flex-col min-h-0 overflow-hidden"
+          >
+            <ModalHeader
+              title={() => (
+                <div class="flex items-center justify-between gap-2 min-w-0">
+                  <Show
+                    when={!detailLoading()}
+                    fallback={
+                      <span
+                        class="inline-block h-5 w-40 rounded bg-[var(--ks-surface-raised,#1a1a1a)] animate-pulse motion-reduce:animate-none"
+                        aria-hidden="true"
+                      />
+                    }
+                  >
+                    <span class="truncate">
+                      {editing()
+                        ? spec.labels.editTitle
+                        : detailRow()
+                          ? String(detailRow()![spec.labels.titleField] ?? "")
+                          : "Details"}
+                    </span>
                   </Show>
                   <Show
-                    when={editing()}
-                    fallback={<ResourceDetail rows={spec.detail} row={row()} />}
+                    when={
+                      !detailLoading() &&
+                      !editing() &&
+                      (canEdit() ||
+                        (detailRow()?.[spec.softDeleteField] ? canDelete() : canRestore()))
+                        ? detailRow()
+                        : null
+                    }
                   >
-                    <ResourceForm
-                      spec={spec}
-                      values={form}
-                      setValue={setValue}
-                      error={error()}
-                      saving={saving()}
-                      submitLabel={spec.labels.editSubmit}
-                      onSubmit={handleUpdate}
-                      onCancel={() => setEditing(false)}
-                    />
+                    {(row) => (
+                      <div class="flex items-center gap-1 shrink-0">
+                        <Show when={canEdit()}>
+                          <button
+                            type="button"
+                            onClick={startEdit}
+                            class="text-[var(--ks-fg-subtle,#71717a)] hover:text-[var(--ks-accent,#fbbf24)] cursor-pointer p-1"
+                            title="Edit"
+                            aria-label="Edit"
+                          >
+                            <Pencil size={16} />
+                          </button>
+                        </Show>
+                        <Show when={row()[spec.softDeleteField] ? canDelete() : canRestore()}>
+                          {row()[spec.softDeleteField] ? (
+                            <button
+                              type="button"
+                              onClick={() => handleArchive(row().id)}
+                              class="text-[var(--ks-fg-subtle,#71717a)] hover:text-[var(--ks-danger-fg,#f87171)] cursor-pointer p-1"
+                              title="Archive"
+                              aria-label="Archive"
+                            >
+                              <Archive size={16} />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleRestore(row().id)}
+                              class="text-[var(--ks-fg-subtle,#71717a)] hover:text-[var(--ks-success-fg,#34d399)] cursor-pointer p-1"
+                              title="Restore"
+                              aria-label="Restore"
+                            >
+                              <ArchiveRestore size={16} />
+                            </button>
+                          )}
+                        </Show>
+                      </div>
+                    )}
                   </Show>
-                </ModalBody>
-              </div>
-            </Modal>
-          );
-        }}
+                </div>
+              )}
+              onClose={closeDetail}
+            />
+            <ModalBody>
+              <Show when={detailLoading()}>
+                <div
+                  class="space-y-4"
+                  role="status"
+                  aria-busy="true"
+                  aria-label="Loading"
+                  data-testid={`${spec.testIdPrefix}-detail-skeleton`}
+                >
+                  <For each={Array.from({ length: Math.max(spec.detail.length, 3) })}>
+                    {() => (
+                      <div class="space-y-1.5">
+                        <div class="h-3 w-24 rounded bg-[var(--ks-surface-raised,#1a1a1a)] animate-pulse motion-reduce:animate-none" />
+                        <div class="h-4 w-3/4 rounded bg-[var(--ks-surface-raised,#1a1a1a)] animate-pulse motion-reduce:animate-none" />
+                      </div>
+                    )}
+                  </For>
+                </div>
+              </Show>
+              <Show when={!detailLoading() && detailError()}>
+                <div
+                  role="alert"
+                  data-testid={`${spec.testIdPrefix}-detail-error`}
+                  class="flex items-start justify-between gap-3 rounded-md border border-[var(--ks-danger-border,color-mix(in_srgb,var(--ks-danger,#ef4444)_35%,transparent))] bg-[var(--ks-danger-bg,rgba(239,68,68,0.12))] px-3 py-2.5 text-sm text-[var(--ks-danger-fg,#f87171)]"
+                >
+                  <div class="flex items-start gap-2 min-w-0">
+                    <TriangleAlert size={16} class="mt-0.5 shrink-0" aria-hidden="true" />
+                    <span>{detailError()}</span>
+                  </div>
+                  <Button
+                    intent="secondary"
+                    variant="ghost"
+                    onClick={() => {
+                      const id = detailId();
+                      if (id !== null) void openDetail(id);
+                    }}
+                  >
+                    Retry
+                  </Button>
+                </div>
+              </Show>
+              <Show when={!detailLoading() && !detailError() && detailRow()}>
+                {(row) => (
+                  <>
+                    <Show when={!editing() && error()}>
+                      <div
+                        role="alert"
+                        class="mb-4 flex items-start gap-2 rounded-md border border-[var(--ks-danger-border,color-mix(in_srgb,var(--ks-danger,#ef4444)_35%,transparent))] bg-[var(--ks-danger-bg,rgba(239,68,68,0.12))] px-3 py-2 text-sm text-[var(--ks-danger-fg,#f87171)]"
+                      >
+                        <TriangleAlert size={16} class="mt-0.5 shrink-0" aria-hidden="true" />
+                        <span>{error()}</span>
+                      </div>
+                    </Show>
+                    <Show
+                      when={editing()}
+                      fallback={<ResourceDetail rows={spec.detail} row={row()} />}
+                    >
+                      <ResourceForm
+                        spec={spec}
+                        values={form}
+                        setValue={setValue}
+                        error={error()}
+                        saving={saving()}
+                        submitLabel={spec.labels.editSubmit}
+                        onSubmit={handleUpdate}
+                        onCancel={() => setEditing(false)}
+                      />
+                    </Show>
+                  </>
+                )}
+              </Show>
+            </ModalBody>
+          </div>
+        </Modal>
       </Show>
     </Show>
   );
