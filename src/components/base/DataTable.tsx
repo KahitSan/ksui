@@ -63,7 +63,6 @@ import { ensureDataTableStyle } from "./datatable-styles";
 // ---------------------------------------------------------------------------
 
 export interface DataTableRow {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   [key: string]: any;
 }
 
@@ -357,16 +356,18 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
     setLoadEpoch((e) => e + 1);
   }
 
-  // Expose refetch to parent
-  props.onRefetch?.({
-    refetch: () => triggerFetch(),
-    resetAndRefetch: () => {
-      batch(() => {
-        setCurrentPage(1);
-        resetLoadMore();
-        triggerFetch();
-      });
-    },
+  // Expose refetch to parent.
+  createEffect(() => {
+    props.onRefetch?.({
+      refetch: () => triggerFetch(),
+      resetAndRefetch: () => {
+        batch(() => {
+          setCurrentPage(1);
+          resetLoadMore();
+          triggerFetch();
+        });
+      },
+    });
   });
 
   // Watch refetchKey — when it changes, reset to page 1 and refetch.
@@ -385,14 +386,17 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
   );
 
   createEffect(() => {
-    void fetchTrigger(); // track
+    const readTrigger = fetchTrigger;
+    const readLoadMore = loadMoreMode;
+    const readEpoch = loadEpoch;
+    void readTrigger(); // track
     if (!props.fetchFn) return;
 
     const fn = props.fetchFn;
     const limit = itemsPerPage();
-    const lm = loadMoreMode();
+    const lm = readLoadMore();
     const page = currentPage();
-    const epoch = loadEpoch();
+    const epoch = readEpoch();
     const seq = !lm ? ++paginatedReqSeq : 0;
     const isStale = () => (lm ? epoch !== untrack(loadEpoch) : seq !== paginatedReqSeq);
     const params: FetchParams = {
@@ -413,7 +417,7 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
     }
 
     setFetchError(null);
-    setLoading(true);
+    if (!untrack(initialized)) setLoading(true);
     fn(params)
       .then((result) => {
         // Drop stale out-of-order responses in both paginated and loadMore modes.

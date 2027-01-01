@@ -5,7 +5,8 @@
 // manager already proved this pattern at scale, so we lift it as-is.
 
 import type { Component, JSX } from "solid-js";
-import { Show, createMemo, createSignal, onCleanup, splitProps } from "solid-js";
+import { Show, createMemo, splitProps, untrack } from "solid-js";
+import { getDynamicTick, getSlowTick } from "./live-timer-tick";
 import Clock from "../../icons/clock";
 import Play from "../../icons/play";
 import AlertTriangle from "../../icons/triangle-alert";
@@ -38,88 +39,6 @@ export interface LiveTimerProps extends Omit<JSX.HTMLAttributes<HTMLDivElement>,
   // Counter cards use this so cashiers see "4h total" + "5h 23:45" on
   // one row without ellipsis.
   totalLabel?: string;
-}
-
-// Dynamic tick — 1s under 24h remaining, 5min over. Shared module-state
-// so the page runs at most ONE interval no matter how many LiveTimers
-// are mounted.
-let dynamicTickSignal: (() => number) | null = null;
-let dynamicIntervalId: ReturnType<typeof setInterval> | null = null;
-let dynamicSubscriberCount = 0;
-let currentInterval = 1000;
-
-function getDynamicTick(startSec: number, endSec: number | null, overdue: boolean): () => number {
-  if (!dynamicTickSignal) {
-    const [tick, setTick] = createSignal(Date.now());
-    dynamicTickSignal = tick;
-
-    const updateInterval = () => {
-      const nowSec = Math.floor(Date.now() / 1000);
-      const HOURS_24 = 24 * 3600;
-      let newInterval = 1000;
-      if (nowSec <= startSec) {
-        const rem = startSec - nowSec;
-        newInterval = rem > HOURS_24 ? 300000 : 1000;
-      } else if (endSec !== null && nowSec < endSec) {
-        const rem = endSec - nowSec;
-        newInterval = rem > HOURS_24 ? 300000 : 1000;
-      } else if (endSec !== null && nowSec >= endSec && overdue) {
-        const od = nowSec - endSec;
-        newInterval = od > HOURS_24 ? 300000 : 1000;
-      }
-      if (newInterval !== currentInterval) {
-        currentInterval = newInterval;
-        if (dynamicIntervalId) clearInterval(dynamicIntervalId);
-        dynamicIntervalId = setInterval(() => {
-          setTick(Date.now());
-          updateInterval();
-        }, currentInterval);
-      }
-    };
-
-    dynamicIntervalId = setInterval(() => {
-      setTick(Date.now());
-      updateInterval();
-    }, currentInterval);
-  }
-
-  dynamicSubscriberCount++;
-
-  onCleanup(() => {
-    dynamicSubscriberCount--;
-    if (dynamicSubscriberCount === 0 && dynamicIntervalId) {
-      clearInterval(dynamicIntervalId);
-      dynamicIntervalId = null;
-      dynamicTickSignal = null;
-      currentInterval = 1000;
-    }
-  });
-
-  return dynamicTickSignal;
-}
-
-// Slow tick — 10s, for heavy calculations (progress + scenario) that
-// don't need second-level accuracy.
-let slowTickSignal: (() => number) | null = null;
-let slowIntervalId: ReturnType<typeof setInterval> | null = null;
-let slowSubscriberCount = 0;
-
-function getSlowTick(): () => number {
-  if (!slowTickSignal) {
-    const [tick, setTick] = createSignal(Date.now());
-    slowTickSignal = tick;
-    slowIntervalId = setInterval(() => setTick(Date.now()), 10000);
-  }
-  slowSubscriberCount++;
-  onCleanup(() => {
-    slowSubscriberCount--;
-    if (slowSubscriberCount === 0 && slowIntervalId) {
-      clearInterval(slowIntervalId);
-      slowIntervalId = null;
-      slowTickSignal = null;
-    }
-  });
-  return slowTickSignal;
 }
 
 function ensureDate(value: Date | string | number | null | undefined): Date | undefined {
@@ -263,9 +182,17 @@ const LiveTimer: Component<LiveTimerProps> = (props) => {
     };
   });
 
-  // Subscribe to the shared tickers.
-  const { startSec, endSec } = timestamps();
-  const dynamicTick = getDynamicTick(startSec, endSec, local.overdue ?? false);
+  // Subscribe to the shared tickers using initial timestamp bounds.
+  const initialBounds = untrack(() => {
+    const start = ensureDate(local.startAt);
+    const end = ensureDate(local.endAt ?? null);
+    return {
+      startSec: start ? Math.floor(start.getTime() / 1000) : Math.floor(Date.now() / 1000),
+      endSec: end ? Math.floor(end.getTime() / 1000) : null,
+      overdue: local.overdue ?? false,
+    };
+  });
+  const dynamicTick = getDynamicTick(initialBounds.startSec, initialBounds.endSec, initialBounds.overdue);
   const slowTick = getSlowTick();
 
   const scenario = createMemo<Scenario>(() => {

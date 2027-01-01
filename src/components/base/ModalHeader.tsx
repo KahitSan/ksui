@@ -38,7 +38,7 @@ export default function ModalHeader(props: ModalHeaderProps): JSX.Element {
           <div class="ksui-modal-header__subtitle">{renderContent(props.subtitle!)}</div>
         </Show>
       </div>
-      <button type="button" aria-label={props.closeLabel ?? "Close"} class="ksui-modal-header__close" onClick={props.onClose}>
+      <button type="button" aria-label={props.closeLabel ?? "Close"} class="ksui-modal-header__close" onClick={() => props.onClose()}>
         <X size={16} aria-hidden="true" />
       </button>
     </header>

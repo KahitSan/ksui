@@ -9,7 +9,7 @@
 // fetches the SIBLING clients plugin at /api/clients/:id and degrades to a
 // non-hovering chip when that 404s.
 
-import { For, Show, createMemo, createSignal, createUniqueId, onCleanup, type JSX } from "solid-js";
+import { For, Show, createMemo, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
 import { highlightMatch } from "../../utils/highlight";
 import { canAccess, getActiveWorkspaceId } from "../../utils/integration";
 
@@ -224,7 +224,7 @@ function MentionHoverCard(props: { clientId: number; name: string }): JSX.Elemen
   const hoverCardId = createUniqueId();
   const [open, setOpen] = createSignal(false);
   const [data, setData] = createSignal<MentionClientLite | null | undefined>(
-    readMentionClientCache(mentionCacheKey(props.clientId))?.value,
+    untrack(() => readMentionClientCache(mentionCacheKey(props.clientId))?.value),
   );
   const [loading, setLoading] = createSignal(false);
   let openTimer: ReturnType<typeof setTimeout> | undefined;

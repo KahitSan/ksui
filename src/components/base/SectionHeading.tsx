@@ -64,10 +64,17 @@ export default function SectionHeading(props: SectionHeadingProps): JSX.Element 
   const level = () => props.as ?? "h2";
 
   const Title = (titleProps: { class: string; children: JSX.Element }): JSX.Element => {
-    const tag = level();
-    if (tag === "h1") return <h1 class={titleProps.class}>{titleProps.children}</h1>;
-    if (tag === "h3") return <h3 class={titleProps.class}>{titleProps.children}</h3>;
-    return <h2 class={titleProps.class}>{titleProps.children}</h2>;
+    return (
+      <>
+        {level() === "h1" ? (
+          <h1 class={titleProps.class}>{titleProps.children}</h1>
+        ) : level() === "h3" ? (
+          <h3 class={titleProps.class}>{titleProps.children}</h3>
+        ) : (
+          <h2 class={titleProps.class}>{titleProps.children}</h2>
+        )}
+      </>
+    );
   };
 
   return (

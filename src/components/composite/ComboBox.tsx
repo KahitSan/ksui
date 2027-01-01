@@ -20,7 +20,7 @@
 //     and `lockedIds` anchors specific chips.
 
 import { Portal } from "solid-js/web";
-import { createEffect, createMemo, createUniqueId, For, onMount, Show, type JSX } from "solid-js";
+import { createEffect, createMemo, createUniqueId, For, onMount, Show, untrack, type JSX } from "solid-js";
 import { createListboxNav } from "../../behaviors/listbox-nav";
 import { highlightMatch } from "../../utils/highlight";
 import { formatLoadError } from "../../utils/load-error";
@@ -105,11 +105,9 @@ export type ComboBoxProps<T> = ComboBoxSingleProps<T> | ComboBoxMultiProps<T>;
 type DisplayOption<T> = { create: true; name: string } | { create: false; item: T };
 
 export default function ComboBox<T>(props: ComboBoxProps<T>): JSX.Element {
-  // Mode is read once at setup — call sites pick single/multi statically (same
-  // convention as the Modal variant). Narrowing makes each branch see
-  // its concrete prop shape.
-  if (props.multiple) return MultiComboBox(props);
-  return SingleComboBox(props);
+  // Mode is read once at setup, call sites pick single/multi statically (same
+  // convention as the Modal variant).
+  return untrack(() => (props.multiple ? MultiComboBox(props) : SingleComboBox(props)));
 }
 
 // ---------------------------------------------------------------------------
@@ -202,7 +200,7 @@ function SingleComboBox<T>(props: ComboBoxSingleProps<T>): JSX.Element {
   };
 
   const placeholder = () => props.placeholder ?? `Tap to pick a ${props.noun}`;
-  const Icon = props.icon;
+  const Icon = untrack(() => props.icon);
 
   return (
     <>
@@ -533,7 +531,7 @@ function MultiComboBox<T>(props: ComboBoxMultiProps<T>): JSX.Element {
     if (props.autoFocusOnMount) queueMicrotask(() => inputRef?.focus());
   });
 
-  const Icon = props.icon;
+  const Icon = untrack(() => props.icon);
   const isEmpty = () => props.value.length === 0;
 
   const wrapperTone = () => {

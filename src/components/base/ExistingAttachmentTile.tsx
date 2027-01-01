@@ -10,7 +10,7 @@
 //    route and render the resulting blob: (the proxy/blob pattern). s3_link is then
 //    ignored for rendering; a spinner shows while the bytes stream.
 
-import { Show, createEffect, createSignal, onCleanup, type Component } from "solid-js";
+import { Show, createEffect, createSignal, onCleanup, untrack, type Component } from "solid-js";
 import Paperclip from "../../icons/paperclip";
 import X from "../../icons/x";
 import TriangleAlert from "../../icons/triangle-alert";
@@ -58,8 +58,10 @@ export default function ExistingAttachmentTile(props: Props) {
       setBlobLoading(false);
       return;
     }
-    setBlobLoading(true);
-    void fetch(href, { credentials: "include", ...props.rawInit })
+    if (!untrack(blob)) setBlobLoading(true);
+    void untrack(() =>
+      fetch(href, { credentials: "include", ...props.rawInit }),
+    )
       .then(async (res) => (res.ok ? URL.createObjectURL(await res.blob()) : null))
       .then((url) => {
         if (id !== requestId) {

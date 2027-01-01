@@ -2,7 +2,7 @@
 // type 4-way toggle + VAT/EWT breakdown preview, the EWT checkbox/quick-pick
 // chips/rate input, and the Private-transaction sharing panel.
 
-import { For, Show, createEffect, createSignal, untrack } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, untrack } from "solid-js";
 import Lock from "../../icons/lock";
 import CircularCheckbox from "../base/CircularCheckbox";
 import SegmentedFilter from "../base/SegmentedFilter";
@@ -176,6 +176,10 @@ export default function FormAdvancedSection(props: FormAdvancedSectionProps) {
     const netCash = snap.netAmount ?? round2(invoiceTotal - ewt);
     return { base, vat, invoiceTotal, ewt, netCash };
   };
+
+  const nonAdminMembers = createMemo(() =>
+    (Array.isArray(props.orgMembers) ? props.orgMembers : []).filter((m) => m.role !== "admin"),
+  );
 
   const showBreakdown = () => {
     if (usingSnapshot()) {
@@ -445,12 +449,7 @@ export default function FormAdvancedSection(props: FormAdvancedSectionProps) {
               Or select people
             </span>
             <div class="max-h-[150px] space-y-0.5 overflow-y-auto">
-              <For
-                each={(Array.isArray(props.orgMembers)
-                  ? props.orgMembers
-                  : []
-                ).filter((m) => m.role !== "admin")}
-              >
+              <For each={nonAdminMembers()}>
                 {(m) => {
                   const coveringRole = () =>
                     props.shareableRoles.find(

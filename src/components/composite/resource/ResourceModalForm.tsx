@@ -1,6 +1,6 @@
 // Balanced 2-column form fields for ResourcePage create/edit modals.
 // Keeps inputs edge-safe and renders form-wide errors in a bordered danger alert.
-import { For, Show, createMemo } from "solid-js";
+import { For, Show, createMemo, untrack } from "solid-js";
 import TriangleAlert from "../../../icons/triangle-alert";
 import FormField from "../../base/FormField";
 import { INPUT_CLASS } from "../../../utils/INPUT_CLASS";
@@ -24,12 +24,13 @@ function FieldControl(props: {
   value: string;
   setValue: (v: string) => void;
 }) {
-  const f = props.field;
-  const controlId = `${props.spec.testIdPrefix}-field-${f.key}`;
-  const testId =
+  const f = untrack(() => props.field);
+  const controlId = untrack(() => `${props.spec.testIdPrefix}-field-${f.key}`);
+  const testId = untrack(() =>
     f.type === "text" && f.required
       ? `${props.spec.testIdPrefix}-form-${f.key}`
-      : undefined;
+      : undefined,
+  );
   return (
     <FormField label={f.label} id={controlId}>
       <Show when={f.type === "select"}>

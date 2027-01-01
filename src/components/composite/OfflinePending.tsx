@@ -1,4 +1,5 @@
-import { For, Show, createResource, onCleanup } from "solid-js";
+import { For, Show, onCleanup } from "solid-js";
+import { createSafeQuery } from "../../utils/safe-query";
 import StatusPill, { type StatusTone } from "../base/StatusPill";
 
 /** One change the host keeps on this device, as `window.__ksOffline.changes()` returns it. */
@@ -47,22 +48,24 @@ export interface OfflinePendingProps {
  * when nothing waits, and nothing at all outside the host.
  */
 export default function OfflinePending(props: OfflinePendingProps) {
-  const [changes, { refetch }] = createResource(
-    () => props.plugin,
+  const query = createSafeQuery(
+    () => props.plugin || null,
     async (plugin) => (await handle()?.changes(plugin).catch(() => [])) ?? [],
+    { initialValue: [], dedupeInFlight: false },
   );
-  const stop = handle()?.on(() => void refetch());
+  const stop = handle()?.on(() => void query.refetch());
   onCleanup(() => stop?.());
+  const changes = () => query.data() ?? [];
 
   return (
-    <Show when={(changes() ?? []).length > 0}>
+    <Show when={changes().length > 0}>
       <div
         data-testid="offline-pending"
         role="status"
         class={`rounded-lg border border-dashed border-[var(--ks-border-strong,#3f3f46)] bg-[var(--ks-surface-raised,#1a1a1a)] px-3 py-2 ${props.class ?? ""}`}
       >
         <p class="text-[12px] text-[var(--ks-fg-muted,#a1a1aa)]">
-          {changes()!.length} saved on this device, not synced yet.{" "}
+          {changes().length} saved on this device, not synced yet.{" "}
           <Show when={props.queueHref}>
             <a class="underline underline-offset-2" href={props.queueHref}>
               Open the save queue

@@ -1,7 +1,7 @@
 // SolidJS helper for loading async data with automatic backoff retry,
 // online/focus recovery, and full listener/timer cleanup.
 
-import { createMemo, createSignal, onCleanup, type Accessor } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
 import { formatLoadError, isRetryableLoadError } from "./load-error";
 
 export const RETRY_BACKOFF_MS = [2000, 5000, 15000] as const;
@@ -157,9 +157,12 @@ export function createRetryableLoad<T>(
     }
   });
 
-  if (options.immediate !== false) {
-    void execute(false);
-  }
+  let initialStarted = false;
+  createEffect(() => {
+    if (initialStarted || options.immediate === false) return;
+    initialStarted = true;
+    void untrack(() => execute(false));
+  });
 
   return {
     data,

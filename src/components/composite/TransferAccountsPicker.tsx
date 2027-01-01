@@ -51,7 +51,7 @@ function AccountTile(p: AccountTileProps): JSX.Element {
       data-testid={p.tileTestId}
       aria-invalid={p.invalid ? "true" : undefined}
       aria-describedby={p.describedBy}
-      onClick={p.onEditRequest}
+      onClick={() => p.onEditRequest()}
       class={`group flex flex-1 min-w-0 items-center gap-3 border px-4 py-3 text-left transition-colors cursor-pointer ${p.clipClass}`}
       classList={{
         "!border-[var(--ks-danger,#ef4444)]": !!p.invalid,
@@ -64,13 +64,12 @@ function AccountTile(p: AccountTileProps): JSX.Element {
       }}
       aria-label={
         isFilled()
-          ? `${isFrom() ? "Source" : "Destination"}: ${p.account!.name} — tap to change`
+          ? `${isFrom() ? "Source" : "Destination"}: ${p.account!.name}, tap to change`
           : `Select ${isFrom() ? "source" : "destination"} account`
       }
     >
       <Show
         when={p.account}
-        keyed
         fallback={
           <span class="flex h-8 w-8 items-center justify-center text-[var(--ks-fg-subtle,#71717a)]">
             <Plus size={18} />
@@ -79,7 +78,7 @@ function AccountTile(p: AccountTileProps): JSX.Element {
       >
         {(a) => (
           <AccountAvatar
-            account={a}
+            account={a()}
             size={28}
             iconClass={isFrom() ? "text-[var(--ks-info,#38bdf8)]" : "text-[var(--ks-accent-hover,#fcd34d)]"}
           />
@@ -98,7 +97,6 @@ function AccountTile(p: AccountTileProps): JSX.Element {
         </span>
         <Show
           when={p.account}
-          keyed
           fallback={
             <span class="text-sm text-[var(--ks-fg-subtle,#71717a)]">{p.emptyHint}</span>
           }
@@ -106,11 +104,11 @@ function AccountTile(p: AccountTileProps): JSX.Element {
           {(a) => (
             <>
               <span class="truncate text-sm font-semibold text-[var(--ks-fg,#ffffff)]">
-                {a.name}
+                {a().name}
               </span>
-              <Show when={a.balance != null}>
+              <Show when={a().balance != null}>
                 <span class="flex items-baseline gap-1 text-[11px] tabular-nums text-[var(--ks-fg-muted,#a1a1aa)]">
-                  <span class="truncate">{formatPHP(a.balance!)}</span>
+                  <span class="truncate">{formatPHP(a().balance!)}</span>
                   <Show when={p.delta !== 0}>
                     <span
                       class="whitespace-nowrap font-semibold"

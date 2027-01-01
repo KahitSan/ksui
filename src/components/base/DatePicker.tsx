@@ -27,6 +27,7 @@ import {
   Show,
   onMount,
   onCleanup,
+  untrack,
 } from "solid-js";
 import { Portal } from "solid-js/web";
 import Calendar from "../../icons/calendar";
@@ -201,7 +202,7 @@ export default function DatePicker(props: DatePickerProps) {
   // coordinates when the trigger sits near the right edge of the viewport.
   const popoverPxWidth = (): number => (isRangeActive() ? 360 : 320);
 
-  const initialToday = getCalendarDate(new Date(), props.timeZone);
+  const initialToday = untrack(() => getCalendarDate(new Date(), props.timeZone));
   const [viewYear, setViewYear] = createSignal(initialToday.year);
   const [viewMonth, setViewMonth] = createSignal(initialToday.month);
 

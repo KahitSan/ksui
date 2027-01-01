@@ -7,7 +7,7 @@
 // advanced-fields toggle entirely, for a caller that locks `category` to one
 // value and never needs EWT/sharing (e.g. a "record my own expense" surface).
 
-import { batch, createEffect, createSignal, createUniqueId, Show, For, type JSX } from "solid-js";
+import { batch, createEffect, createSignal, createUniqueId, Show, For, untrack, type JSX } from "solid-js";
 import X from "../../icons/x";
 import Upload from "../../icons/upload";
 import FileIcon from "../../icons/file";
@@ -456,7 +456,7 @@ export default function TransactionForm(props: TransactionFormProps) {
     const sel = selectedPayee();
     if (props.payeeFallback || !props.setPayeeTin || !sel || sel.tin !== undefined) return;
     const id = sel.id;
-    loadPayee(id)
+    untrack(() => loadPayee(id))
       .then((rec) => {
         const cur = selectedPayee();
         if (!rec || !cur || cur.id !== id) return;
@@ -501,9 +501,7 @@ export default function TransactionForm(props: TransactionFormProps) {
       return;
     }
     setSubcategoryOptions(undefined);
-    void fetch(`/api/transactions/subcategories?applies_to=${appliesTo}`, {
-      credentials: "include",
-    })
+    void untrack(() => fetch(`/api/transactions/subcategories?applies_to=${appliesTo}`, { credentials: "include" }))
       .then(async (res) => {
         if (!res.ok) return [] as { id: number; name: string }[];
         const data = (await res.json()) as {

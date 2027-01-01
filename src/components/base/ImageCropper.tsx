@@ -196,7 +196,7 @@ export default function ImageCropper(props: ImageCropperProps) {
         <h2 class="text-lg font-semibold text-[var(--ks-fg,#ffffff)]">{props.title ?? "Crop logo"}</h2>
         <button
           type="button"
-          onClick={props.onCancel}
+          onClick={() => props.onCancel()}
           class="text-[var(--ks-fg-subtle,#71717a)] hover:text-[var(--ks-fg-muted,#a1a1aa)] cursor-pointer"
           disabled={props.busy}
           aria-label="Close cropper"
