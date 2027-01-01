@@ -80,7 +80,7 @@ function AccountTile(p: AccountTileProps): JSX.Element {
           <AccountAvatar
             account={a()}
             size={28}
-            iconClass={isFrom() ? "text-[var(--ks-info,#38bdf8)]" : "text-[var(--ks-accent-hover,#fcd34d)]"}
+            iconClass={isFrom() ? "text-[var(--ks-info-fg,#7dd3fc)]" : "text-[var(--ks-accent-selected-fg,#fde68a)]"}
           />
         )}
       </Show>
@@ -88,8 +88,8 @@ function AccountTile(p: AccountTileProps): JSX.Element {
         <span
           class="text-[10px] font-semibold uppercase tracking-widest"
           classList={{
-            "text-[var(--ks-info,#38bdf8)]": isFilled() && isFrom(),
-            "text-[var(--ks-accent-hover,#fcd34d)]": isFilled() && !isFrom(),
+            "text-[var(--ks-info-fg,#7dd3fc)]": isFilled() && isFrom(),
+            "text-[var(--ks-accent-selected-fg,#fde68a)]": isFilled() && !isFrom(),
             "text-[var(--ks-fg-subtle,#71717a)]": !isFilled(),
           }}
         >
@@ -184,7 +184,7 @@ export default function TransferAccountsPicker(
               type="button"
               data-testid="transactions-form-transfer-swap"
               onClick={swap}
-              class="flex h-9 w-9 shrink-0 items-center justify-center self-center border border-[var(--ks-input-border,#3f3f46)] bg-[var(--ks-input-bg,#18181b)] text-[var(--ks-fg,#ffffff)] transition-colors hover:border-[color-mix(in_srgb,var(--ks-warning,#f59e0b)_60%,transparent)] hover:text-[var(--ks-accent-hover,#fcd34d)] cursor-pointer ks-hud-clip-button max-sm:rotate-90"
+              class="flex h-9 w-9 shrink-0 items-center justify-center self-center border border-[var(--ks-input-border,#3f3f46)] bg-[var(--ks-input-bg,#18181b)] text-[var(--ks-fg,#ffffff)] transition-colors hover:border-[color-mix(in_srgb,var(--ks-warning,#f59e0b)_60%,transparent)] hover:text-[var(--ks-accent-selected-fg,#fcd34d)] cursor-pointer ks-hud-clip-button max-sm:rotate-90"
               aria-label="Swap source and destination"
               title="Swap source and destination"
             >
@@ -272,12 +272,12 @@ export default function TransferAccountsPicker(
       </div>
 
       <Show when={props.sourceAccount && props.sourceError}>
-        <p id={props.sourceErrorId} role="alert" class="mt-1 text-xs text-[var(--ks-danger,#ef4444)]">
+        <p id={props.sourceErrorId} role="alert" class="mt-1 text-xs text-[var(--ks-danger-fg,#f87171)]">
           {props.sourceError}
         </p>
       </Show>
       <Show when={props.destError && !(props.sourceAccount && !props.destAccount)}>
-        <p id={props.destErrorId} role="alert" class="mt-1 text-xs text-[var(--ks-danger,#ef4444)]">
+        <p id={props.destErrorId} role="alert" class="mt-1 text-xs text-[var(--ks-danger-fg,#f87171)]">
           {props.destError}
         </p>
       </Show>

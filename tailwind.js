@@ -26,7 +26,7 @@ export default function ksuiTailwindPlugin({ addUtilities, addComponents }) {
   // Primary (amber)
   addUtilities({
     ".ks-btn-primary": {
-      color: "rgb(251 191 36)",           // text-amber-400
+      color: "var(--ks-accent-selected-fg, rgb(251 191 36))",           // text-amber-400
       "background-color": "rgba(217 119 6 / 0.2)",  // bg-amber-600/20
       border: "1px solid rgba(217 119 6 / 0.6)",     // border-amber-600/60
     },
@@ -39,7 +39,7 @@ export default function ksuiTailwindPlugin({ addUtilities, addComponents }) {
   // Danger (red)
   addUtilities({
     ".ks-btn-danger": {
-      color: "rgb(248 113 113)",           // text-red-400
+      color: "var(--ks-danger-fg, rgb(248 113 113))",           // text-red-400
       "background-color": "rgba(220 38 38 / 0.2)",   // bg-red-600/20
       border: "1px solid rgba(220 38 38 / 0.6)",     // border-red-600/60
     },
@@ -216,7 +216,7 @@ export default function ksuiTailwindPlugin({ addUtilities, addComponents }) {
       padding: "0.5rem 0.75rem",
       "background-color": "rgba(239 68 68 / 0.1)",
       border: "1px solid rgba(239 68 68 / 0.3)",
-      color: "rgb(248 113 113)",
+      color: "var(--ks-danger-fg, rgb(248 113 113))",
       "font-size": "0.75rem",
       "border-radius": "0.375rem",
     },
@@ -234,19 +234,19 @@ export default function ksuiTailwindPlugin({ addUtilities, addComponents }) {
       "border-radius": "9999px",
     },
     ".ks-pill-success": {
-      color: "rgb(74 222 128)",
+      color: "var(--ks-success-fg, rgb(74 222 128))",
       "background-color": "rgba(74 222 128 / 0.1)",
     },
     ".ks-pill-danger": {
-      color: "rgb(248 113 113)",
+      color: "var(--ks-danger-fg, rgb(248 113 113))",
       "background-color": "rgba(239 68 68 / 0.1)",
     },
     ".ks-pill-warning": {
-      color: "rgb(251 191 36)",
+      color: "var(--ks-warning-fg, rgb(251 191 36))",
       "background-color": "rgba(245 158 11 / 0.1)",
     },
     ".ks-pill-info": {
-      color: "rgb(96 165 250)",
+      color: "var(--ks-info-fg, rgb(96 165 250))",
       "background-color": "rgba(59 130 246 / 0.1)",
     },
     ".ks-pill-neutral": {

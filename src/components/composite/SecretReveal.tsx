@@ -35,11 +35,11 @@ const SecretReveal: Component<SecretRevealProps> = (props) => {
 
   return (
     <div class="mb-4 p-3 rounded-lg bg-[color-mix(in_srgb,var(--ks-warning,#f59e0b)_10%,transparent)] border border-[color-mix(in_srgb,var(--ks-warning,#f59e0b)_20%,transparent)]">
-      <p class="text-xs text-[var(--ks-accent-hover,#fcd34d)] font-medium mb-2">{local.warning ?? DEFAULT_WARNING}</p>
+      <p class="text-xs text-[var(--ks-warning-fg,#fbbf24)] font-medium mb-2">{local.warning ?? DEFAULT_WARNING}</p>
       <div class="flex items-center gap-2">
         <code
           data-testid={local.testId}
-          class="flex-1 px-2 py-1.5 rounded bg-[var(--ks-input-bg,#18181b)] border border-[var(--ks-input-border,#3f3f46)] text-[var(--ks-accent-hover,#fcd34d)] text-xs font-mono break-all"
+          class="flex-1 px-2 py-1.5 rounded bg-[var(--ks-input-bg,#18181b)] border border-[var(--ks-input-border,#3f3f46)] text-[var(--ks-warning-fg,#fbbf24)] text-xs font-mono break-all"
         >
           {local.secret}
         </code>
