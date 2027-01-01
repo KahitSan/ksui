@@ -23,6 +23,46 @@ import { createEffect, createSignal, on, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { getAccountIcon } from "../../utils/account-icons";
 import { buildAccountLogoSrc, buildLogoSrc } from "../../utils/account-logo-url";
+import { getActiveWorkspaceId } from "../../utils/integration";
+
+const logoObjectUrlCache = new Map<string, string>();
+const logoInFlight = new Map<string, Promise<string | null>>();
+
+function loadAccountLogoObjectUrl(src: string, wsId: number | string | null): Promise<string | null> {
+  const key = `${wsId ?? ""}:${src}`;
+  const cached = logoObjectUrlCache.get(key);
+  if (cached) return Promise.resolve(cached);
+  const pending = logoInFlight.get(key);
+  if (pending) return pending;
+
+  const headers: Record<string, string> = {};
+  if (wsId != null) headers["X-Workspace-Id"] = String(wsId);
+
+  const task = fetch(src, { credentials: "include", headers })
+    .then(async (res) => {
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      if (typeof URL.createObjectURL !== "function") return null;
+      const objectUrl = URL.createObjectURL(blob);
+      logoObjectUrlCache.set(key, objectUrl);
+      return objectUrl;
+    })
+    .catch(() => null)
+    .finally(() => {
+      logoInFlight.delete(key);
+    });
+  logoInFlight.set(key, task);
+  return task;
+}
+
+/** Clear cached account logo object URLs (intended for tests). */
+export function resetAccountLogoCache(): void {
+  for (const url of logoObjectUrlCache.values()) {
+    if (typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(url);
+  }
+  logoObjectUrlCache.clear();
+  logoInFlight.clear();
+}
 
 // Shared 16-color palette and initials algorithm. Keep in lockstep with
 // the original ~/lib/avatar.ts so the host runtime and the plugin fleet
@@ -109,11 +149,35 @@ export default function AccountAvatar(props: AccountAvatarProps) {
     (props.variant == null && props.account.type === "user");
 
   const [logoFailed, setLogoFailed] = createSignal(false);
+  const [logoBlobUrl, setLogoBlobUrl] = createSignal<string | null>(null);
   const accountLogoSrc = () => buildAccountLogoSrc(props.account);
   createEffect(
     on(
-      () => [props.account.id, props.account.hasLogo, props.account.s3_link],
-      () => setLogoFailed(false),
+      () => [props.account.id, props.account.hasLogo, props.account.s3_link, getActiveWorkspaceId()],
+      ([, , , wsId]) => {
+        setLogoFailed(false);
+        const src = accountLogoSrc();
+        if (!src || isUser()) {
+          setLogoBlobUrl(null);
+          return;
+        }
+        const key = `${wsId ?? ""}:${src}`;
+        const cached = logoObjectUrlCache.get(key);
+        if (cached) {
+          setLogoBlobUrl(cached);
+          return;
+        }
+        setLogoBlobUrl(null);
+        let cancelled = false;
+        void loadAccountLogoObjectUrl(src, wsId as number | string | null).then((url) => {
+          if (cancelled) return;
+          if (url) setLogoBlobUrl(url);
+          else setLogoFailed(true);
+        });
+        return () => {
+          cancelled = true;
+        };
+      },
     ),
   );
 
@@ -149,14 +213,19 @@ export default function AccountAvatar(props: AccountAvatarProps) {
       <Show
         when={isUser()}
         fallback={
-          // ACCOUNT: uploaded logo streamed via /logo/raw (rounded square),
-          // else the chosen icon glyph. No initials for financial accounts.
-          <Show when={accountLogoSrc() && !logoFailed()} fallback={iconGlyph()}>
+          // ACCOUNT: uploaded logo fetched with X-Workspace-Id as a same-origin
+          // blob: (native <img> omits custom headers), else the chosen icon glyph.
+          <Show when={logoBlobUrl() && !logoFailed()} fallback={iconGlyph()}>
             <img
-              src={accountLogoSrc()}
+              src={logoBlobUrl()!}
               alt={props.alt ?? ""}
               class="w-full h-full rounded-md object-cover"
-              onError={() => setLogoFailed(true)}
+              onError={() => {
+                const src = accountLogoSrc();
+                const key = `${getActiveWorkspaceId() ?? ""}:${src}`;
+                logoObjectUrlCache.delete(key);
+                setLogoFailed(true);
+              }}
             />
           </Show>
         }

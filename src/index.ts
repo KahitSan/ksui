@@ -35,6 +35,7 @@ export { default as AddAttachmentTile } from "./components/base/AddAttachmentTil
 // their own local copies.
 export {
   default as AccountAvatar,
+  resetAccountLogoCache,
   getInitials,
   getAvatarColor,
   buildInitialsSvg,
