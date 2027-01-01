@@ -1,5 +1,12 @@
 # @kahitsan/ksui
 
+## 0.78.3
+
+### Patch Changes
+
+- c591a9a: Add strict ESLint flat config with `eslint-plugin-solid` and the 10-rule Hilinga Ironclad preset, wire `npm run lint` into CI, commit a zero-suppression ratchet baseline, and migrate all 4 remaining raw `createResource()` sites onto `createSafeQuery`.
+- bc976f3: Allow same-origin and opaque test-stub `blob:` URLs in `AccountAvatar` user variant `image` prop (fixing dashboard form account picker pictures). Reject cross-origin and nested-scheme `blob:` URLs while keeping `buildLogoSrc` strictly limited to `http:`, `https:`, and relative paths.
+
 ## 0.78.2
 
 ### Patch Changes
