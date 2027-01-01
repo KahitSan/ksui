@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.76.1
+
+### Patch Changes
+
+- 8245542: Place the `ExpandableCell` caret button before (to the left of) cell text using `ChevronRight` rotating `90deg` downward when expanded, matching standard expandable data table rows.
+
 ## 0.76.0
 
 ### Minor Changes
