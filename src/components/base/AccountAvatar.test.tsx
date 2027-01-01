@@ -70,7 +70,7 @@ describe("AccountAvatar (KS-672)", () => {
           type: "cash",
           hasLogo: false,
           icon: "banknote",
-          color: "#059669",
+          color: "var(--ks-success, #10b981)",
         }}
         size={24}
       />
