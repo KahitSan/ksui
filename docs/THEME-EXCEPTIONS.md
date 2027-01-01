@@ -25,7 +25,7 @@ recognized as exclusions.
 
 ## Known-legitimate exceptions
 
-- `src/components/base/AccountAvatar.tsx:73-75` — 15-color deterministic
+- `src/components/base/AccountAvatar.tsx:98-100` — 15-color deterministic
   hash-to-color palette for avatar initials; needs to stay visually distinct
   per-user regardless of theme, not follow a themeable surface role. Only the
   palette array itself is exempt — the rest of the file's surface/text
