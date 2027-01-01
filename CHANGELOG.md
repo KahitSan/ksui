@@ -1,5 +1,17 @@
 # @kahitsan/ksui
 
+## 0.75.0
+
+### Minor Changes
+
+- 48bb8ca: Upgrade `DataTable` to replace the native per-page `<select>` with the themed `Select`, add `aria-label` and `aria-sort` attributes on pagination/search/sort controls, and render `EmptyState` by default when rows are empty.
+
+  Add and export `CircularCheckbox` (3-state accessible circular checkbox, replacing raw checkboxes in `FlowRunner` and `FormAdvancedSection`), `EmptyState`, `Select`, `FilterSelect`, `ConfirmModal`, `IconStepper`, `ScrollableTabs`, and `syncRowClass`.
+
+### Patch Changes
+
+- 8ac898e: Upgrade `ResourcePage` create and detail modals to canonical `ModalHeader`/`ModalBody`/`ModalFooter` anatomy with a sticky footer and 2-column entity detail layout, restore keyboard focus to the trigger element when `Modal` closes, focus the modal container or first input instead of header buttons on open, and restrict `Tooltip` visibility to pointer hover and `:focus-visible`.
+
 ## 0.74.0
 
 ### Minor Changes
