@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.78.1
+
+### Patch Changes
+
+- dfd5698: Use a two-column desktop grid (single column on mobile) in AccountRadioPicker so long bank account names remain readable without premature truncation.
+
 ## 0.78.0
 
 ### Minor Changes
