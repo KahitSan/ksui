@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.77.1
+
+### Patch Changes
+
+- ccdfe04: Pair explicit label for/id attributes with unique IDs across TransactionForm inputs (amount, transfer fee, date/time, backdate reason, description, reference number, tax ID, and address), and add aria-label fallbacks in compact mode.
+
 ## 0.77.0
 
 ### Minor Changes
