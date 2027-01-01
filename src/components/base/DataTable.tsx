@@ -48,122 +48,13 @@ import ChevronDown from "../../icons/chevron-down";
 import ChevronUp from "../../icons/chevron-up";
 import ChevronsUpDown from "../../icons/chevrons-up-down";
 import DatePicker from "./DatePicker";
-import { injectCSS } from "../../utils/inject-css";
+import EmptyState from "./EmptyState";
+import { Select } from "./Select";
+import { ensureDataTableStyle } from "./datatable-styles";
 
 // ---------------------------------------------------------------------------
-// Injected CSS
+// Injected CSS lives in ./datatable-styles.ts to keep this module under 1000 LOC.
 // ---------------------------------------------------------------------------
-
-const STYLE_ID = "ksui-datatable-style";
-
-// ---------------------------------------------------------------------------
-// Theming
-// ---------------------------------------------------------------------------
-//
-// Every color in the injected stylesheet is driven by a `--ksui-dt-*` CSS
-// custom property; each one now falls through to a `--ks-*` design token
-// (THEME-SPEC §1.2) before the literal dark-theme fallback, so a themed host
-// restyles the table without any ksui code change. To retint further, wrap
-// the table in a container that sets the `--ksui-dt-*` vars directly — they
-// still win over the token layer per the old-name-stays-the-read-point rule.
-//
-// Full list of overridable vars (role -> token):
-//   --ksui-dt-card-bg      outer card background -> --ks-overlay-surface (flat)
-//   --ksui-dt-radius       outer card / control corner radius (0.625rem, not a color)
-//   --ksui-dt-border       card / header / footer / control border -> --ks-border
-//   --ksui-dt-row-border   row divider + expansion-row top border -> --ks-border-subtle
-//   --ksui-dt-control-bg   filter button / menu / select / search / show-more bg -> --ks-input-bg
-//                          (the date filter is the ksui DatePicker; it reads the same vars)
-//   --ksui-dt-fg           primary text: row/search text -> --ks-fg
-//   --ksui-dt-fg-strong    hover-to-full-contrast text on controls/pager -> --ks-fg
-//   --ksui-dt-text         secondary text: filter btn / select / pager nums+arrows -> --ks-fg-muted
-//   --ksui-dt-text-strong  show-more label + sortable-header hover -> --ks-fg
-//   --ksui-dt-muted        header th / search icon+placeholder / empty / info text -> --ks-fg-subtle
-//   --ksui-dt-faint        sort caret / per-row date separator / pager ellipsis -> --ks-fg-subtle
-//   --ksui-dt-row-hover    row hover + pager hover bg -> --ks-border
-//   --ksui-dt-row-active   row :active bg -> --ks-border-strong (color-mix)
-//   --ksui-dt-expansion-bg per-row expansion panel bg -> --ks-bg (color-mix)
-//   --ksui-dt-skeleton     loading skeleton shimmer bg -> --ks-border
-//   --ksui-dt-accent       active accent text: active pager num / show-more hover -> --ks-accent
-//   --ksui-dt-accent-bg    active pager num bg -> --ks-accent (color-mix)
-//   --ksui-dt-accent-border focus/hover accent border: search focus, show-more hover -> --ks-focus-ring (color-mix)
-//   --ksui-dt-good         positive-status badge text, e.g. "Active" -> --ks-success-fg
-//   --ksui-dt-good-bg      positive-status badge bg -> --ks-success-fg (color-mix)
-//   --ksui-dt-danger       negative-status badge text, e.g. "Overdue"/"Expired" -> --ks-danger-fg
-//   --ksui-dt-danger-bg    negative-status badge bg -> --ks-danger-fg (color-mix)
-//   --ksui-dt-thead-bg     header-row tint, layered over card-bg to set it apart from data rows -> --ks-fg (color-mix)
-//
-// `.ksui-datatable-td-num` / `.ksui-datatable-th-num` (mono, tabular-nums,
-// right-aligned, nowrap) and `.ksui-datatable-badge` (+ `-ok` / `-warn` /
-// `-danger` modifiers, using the vars above) are opt-in utility classes a
-// consumer passes via a column's `className` — DataTable itself never
-// infers column semantics from data.
-//
-const DATATABLE_CSS = `
-.ksui-datatable{background:var(--ksui-dt-card-bg,var(--ks-overlay-surface,#18181b));border:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));border-radius:var(--ksui-dt-radius,0.625rem);color:var(--ksui-dt-fg,var(--ks-fg,#ffffff));box-shadow:0 1px 2px rgba(0,0,0,0.3),0 8px 20px -10px rgba(0,0,0,0.5);}
-.ksui-datatable-header{display:flex;flex-wrap:wrap;align-items:center;gap:0.75rem;border-bottom:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));padding:0.75rem 0.875rem;}
-.ksui-datatable-filters-inline{display:none;flex:1 1 0%;}
-.ksui-datatable-filters-mobile{display:block;flex:1 1 0%;}
-@media (min-width:768px){.ksui-datatable-filters-inline{display:block;}.ksui-datatable-filters-mobile{display:none;}}
-.ksui-datatable-spacer{flex:1 1 0%;}
-.ksui-datatable-controls{display:flex;flex-wrap:wrap;align-items:center;gap:0.5rem;max-width:100%;min-width:0;}
-.ksui-datatable-filter-toggle-wrap{position:relative;}
-.ksui-datatable-filter-toggle{display:inline-flex;cursor:pointer;align-items:center;gap:0.5rem;border-radius:0.5rem;border:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));background:var(--ksui-dt-control-bg,var(--ks-input-bg,#18181b));padding:0.5rem 0.75rem;font-size:0.75rem;line-height:1rem;color:var(--ksui-dt-text,var(--ks-fg-muted,#a1a1aa));transition:color 0.15s ease;}
-.ksui-datatable-filter-toggle:hover{color:var(--ksui-dt-fg-strong,var(--ks-fg,#ffffff));}
-.ksui-datatable-filter-backdrop{position:fixed;inset:0;z-index:59;background:var(--ks-overlay,rgba(0,0,0,0.7));backdrop-filter:blur(2px);}
-.ksui-datatable-filter-menu{position:fixed;z-index:60;overflow-y:auto;border-radius:0.5rem;border:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));background:var(--ksui-dt-control-bg,var(--ks-input-bg,#18181b));padding:0.75rem;box-shadow:0 20px 25px -5px rgba(0,0,0,0.4),0 8px 10px -6px rgba(0,0,0,0.4);}
-.ksui-datatable-filters-open{display:block;flex:1 1 0%;min-width:0;}
-.ksui-datatable-select{border-radius:0.375rem;border:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));background:var(--ksui-dt-control-bg,var(--ks-input-bg,#18181b));padding:0.5rem;font-size:0.75rem;line-height:1rem;color:var(--ksui-dt-text,var(--ks-fg-muted,#a1a1aa));}
-.ksui-datatable-search-wrap{position:relative;flex:1 1 10rem;min-width:0;}
-.ksui-datatable-search-icon{position:absolute;left:0.75rem;top:50%;transform:translateY(-50%);color:var(--ksui-dt-muted,var(--ks-fg-subtle,#71717a));pointer-events:none;}
-.ksui-datatable-search-input{width:100%;border-radius:0.5rem;border:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));background:var(--ksui-dt-control-bg,var(--ks-input-bg,#18181b));padding:0.5rem 1rem 0.5rem 2.25rem;font-size:0.875rem;line-height:1.25rem;color:var(--ksui-dt-fg,var(--ks-fg,#ffffff));outline:none;transition:border-color 0.15s ease;}
-.ksui-datatable-search-input::placeholder{color:var(--ksui-dt-muted,var(--ks-fg-subtle,#71717a));}
-.ksui-datatable-search-input:focus{border-color:var(--ksui-dt-accent-border,color-mix(in srgb, var(--ks-focus-ring, #c9a961) 40%, transparent));}
-@media (min-width:640px){.ksui-datatable-search-wrap{flex:0 0 auto;}.ksui-datatable-search-input{width:18rem;}}
-.ksui-datatable-scroll{overflow-x:auto;transition:opacity 0.15s ease;}
-.ksui-datatable-table{width:100%;text-align:left;font-size:0.78125rem;line-height:1.3;border-collapse:collapse;}
-.ksui-datatable-thead{border-bottom:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));background:var(--ksui-dt-thead-bg,color-mix(in srgb, var(--ks-fg, #ffffff) 3%, transparent));font-family:var(--ks-font-mono,ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace);font-size:0.65625rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--ksui-dt-muted,var(--ks-fg-subtle,#71717a));}
-.ksui-datatable-th{padding:0.5625rem 0.875rem;background:var(--ksui-dt-thead-bg,color-mix(in srgb, var(--ks-fg, #ffffff) 3%, transparent));white-space:nowrap;}
-.ksui-datatable-th-num{text-align:right;}
-.ksui-datatable-th-sortable{cursor:pointer;transition:color 0.15s ease;}
-.ksui-datatable-th-sortable:hover{color:var(--ksui-dt-text-strong,var(--ks-fg,#ffffff));}
-.ksui-datatable-th-inner{display:inline-flex;align-items:center;}
-.ksui-datatable-sort-icon{margin-left:0.25rem;display:inline-flex;color:var(--ksui-dt-faint,var(--ks-fg-subtle,#71717a));}
-.ksui-datatable-row{border-top:1px solid var(--ksui-dt-row-border,var(--ks-border-subtle,rgba(39,39,42,0.25)));transition:background-color 0.15s ease;}
-.ksui-datatable-row:hover{background-color:var(--ksui-dt-row-hover,var(--ks-border,rgba(39,39,42,0.5)));}
-.ksui-datatable-row-clickable{cursor:pointer;}
-.ksui-datatable-row-clickable:active{background-color:var(--ksui-dt-row-active,color-mix(in srgb, var(--ks-border-strong, #3f3f46) 70%, transparent));}
-.ksui-datatable-td{padding:0.5rem 0.875rem;vertical-align:middle;white-space:nowrap;}
-.ksui-datatable-td-num{font-family:var(--ks-font-mono,ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;color:var(--ksui-dt-text-strong,var(--ks-fg,#ffffff));}
-.ksui-datatable-code{display:block;font-family:var(--ks-font-mono,ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace);font-size:0.71875rem;color:var(--ksui-dt-fg,var(--ks-fg,#ffffff));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34ch;}
-.ksui-datatable-badge{display:inline-block;font-family:var(--ks-font-mono,ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace);font-size:0.625rem;padding:0.125rem 0.4375rem;border-radius:0.3125rem;letter-spacing:0.02em;background:var(--ksui-dt-control-bg,var(--ks-input-bg,#18181b));color:var(--ksui-dt-text,var(--ks-fg-muted,#a1a1aa));}
-.ksui-datatable-badge-ok{background:var(--ksui-dt-good-bg,color-mix(in srgb, var(--ks-success-fg, #34d399) 14%, transparent));color:var(--ksui-dt-good,var(--ks-success-fg,#34d399));}
-.ksui-datatable-badge-warn{background:var(--ksui-dt-accent-bg,color-mix(in srgb, var(--ks-accent, #fbbf24) 20%, transparent));color:var(--ksui-dt-accent,var(--ks-accent,#fbbf24));}
-.ksui-datatable-badge-danger{background:var(--ksui-dt-danger-bg,color-mix(in srgb, var(--ks-danger-fg, #f87171) 14%, transparent));color:var(--ksui-dt-danger,var(--ks-danger-fg,#f87171));}
-.ksui-datatable-expansion-row{border-top:1px solid var(--ksui-dt-row-border,var(--ks-border-subtle,rgba(39,39,42,0.25)));background-color:var(--ksui-dt-expansion-bg,color-mix(in srgb, var(--ks-bg, #0a0a0a) 40%, transparent));}
-.ksui-datatable-expansion-td{padding:0;}
-.ksui-datatable-skeleton{height:1rem;width:100%;border-radius:0.25rem;background:var(--ksui-dt-skeleton,var(--ks-border,rgba(39,39,42,0.5)));animation:ksuiDatatablePulse 1.5s cubic-bezier(0.4,0,0.6,1) infinite;}
-@keyframes ksuiDatatablePulse{0%,100%{opacity:1;}50%{opacity:0.5;}}
-.ksui-datatable-empty{padding:3rem 1rem;text-align:center;color:var(--ksui-dt-muted,var(--ks-fg-subtle,#71717a));}
-.ksui-datatable-footer{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));padding:0.625rem 0.875rem;}
-.ksui-datatable-info{font-size:0.75rem;color:var(--ksui-dt-muted,var(--ks-fg-subtle,#71717a));}
-.ksui-datatable-showmore{border-radius:0.5rem;border:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));background:var(--ksui-dt-control-bg,var(--ks-input-bg,#18181b));padding:0.5rem 1rem;font-size:0.75rem;font-weight:500;color:var(--ksui-dt-text-strong,var(--ks-fg,#ffffff));transition:border-color 0.15s ease,color 0.15s ease;cursor:pointer;}
-.ksui-datatable-showmore:hover:not(:disabled){border-color:var(--ksui-dt-accent-border,color-mix(in srgb, var(--ks-focus-ring, #c9a961) 40%, transparent));color:var(--ksui-dt-accent,var(--ks-accent,#fbbf24));}
-.ksui-datatable-showmore:disabled{cursor:not-allowed;opacity:0.5;}
-.ksui-datatable-pager{display:flex;align-items:center;gap:0.25rem;}
-.ksui-datatable-pager-arrow{border-radius:0.25rem;padding:0.375rem;color:var(--ksui-dt-text,var(--ks-fg-muted,#a1a1aa));transition:background-color 0.15s ease,color 0.15s ease;background:transparent;border:0;cursor:pointer;display:inline-flex;}
-.ksui-datatable-pager-arrow:hover:not(:disabled){background-color:var(--ksui-dt-row-hover,var(--ks-border,rgba(39,39,42,0.5)));color:var(--ksui-dt-fg-strong,var(--ks-fg,#ffffff));}
-.ksui-datatable-pager-arrow:disabled{cursor:not-allowed;opacity:0.3;}
-.ksui-datatable-pager-num{border-radius:0.25rem;padding:0.25rem 0.625rem;font-size:0.75rem;color:var(--ksui-dt-text,var(--ks-fg-muted,#a1a1aa));transition:background-color 0.15s ease,color 0.15s ease;background:transparent;border:0;cursor:pointer;}
-.ksui-datatable-pager-num:hover{background-color:var(--ksui-dt-row-hover,var(--ks-border,rgba(39,39,42,0.5)));color:var(--ksui-dt-fg-strong,var(--ks-fg,#ffffff));}
-.ksui-datatable-pager-num-active{background-color:var(--ksui-dt-accent-bg,color-mix(in srgb, var(--ks-accent, #fbbf24) 20%, transparent));font-weight:500;color:var(--ksui-dt-accent,var(--ks-accent,#fbbf24));}
-.ksui-datatable-pager-num-active:hover{background-color:var(--ksui-dt-accent-bg,color-mix(in srgb, var(--ks-accent, #fbbf24) 20%, transparent));color:var(--ksui-dt-accent,var(--ks-accent,#fbbf24));}
-.ksui-datatable-pager-ellipsis{padding:0 0.375rem;font-size:0.75rem;color:var(--ksui-dt-faint,var(--ks-fg-subtle,#71717a));}
-`;
-
-function ensureDataTableStyle(): void {
-  injectCSS(STYLE_ID, DATATABLE_CSS);
-}
 
 // ---------------------------------------------------------------------------
 // Types (mirror the host UI kit's type contract exactly)
@@ -266,6 +157,18 @@ export interface DataTableProps<T extends DataTableRow> {
 
   /** Replaces emptyMessage with custom content, e.g. a filtered empty state with an action */
   emptyContent?: () => JSX.Element;
+
+  /** Headline for the default EmptyState when there are no rows. */
+  emptyTitle?: string;
+
+  /** Helper text for the default EmptyState when there are no rows. */
+  emptyDescription?: string;
+
+  /** Custom SVG illustration renderer for the default EmptyState. */
+  emptyIllustration?: () => JSX.Element;
+
+  /** Optional action renderer (e.g. a Button) for the default EmptyState. */
+  emptyAction?: () => JSX.Element;
 
   /** Content rendered inside the card above the header bar (e.g. filter buttons) */
   filters?: JSX.Element;
@@ -796,21 +699,27 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
               />
             </Show>
             <Show when={paging() && lengthMenu().length > 1}>
-              <select
-                value={itemsPerPage()}
-                onChange={(e) => handlePageSize(Number(e.currentTarget.value))}
-                class="ksui-datatable-select"
-              >
-                <For each={lengthMenu()}>
-                  {(size) => <option value={size}>{size} per page</option>}
-                </For>
-              </select>
+              <Select
+                size="sm"
+                ariaLabel="Rows per page"
+                value={String(itemsPerPage())}
+                options={lengthMenu().map((size) => ({
+                  value: String(size),
+                  label: `${size} per page`,
+                }))}
+                onChange={(val) => handlePageSize(Number(val))}
+                minWidth={132}
+                dimBackdrop
+                triggerClass="ksui-datatable-select"
+                testId="datatable-page-size"
+              />
             </Show>
             <Show when={searching()}>
               <div class="ksui-datatable-search-wrap">
                 <Search size={16} class="ksui-datatable-search-icon" />
                 <input
                   type="text"
+                  aria-label={props.searchPlaceholder || "Search table"}
                   placeholder={props.searchPlaceholder || "Search..."}
                   value={searchTerm()}
                   onInput={(e) => handleSearch(e.currentTarget.value)}
@@ -834,6 +743,15 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
                 {(col) => (
                   <th
                     class={`ksui-datatable-th ${isSortable(col) ? "ksui-datatable-th-sortable" : ""} ${col.className || ""}`}
+                    aria-sort={
+                      isSortable(col)
+                        ? sortBy() === col.data
+                          ? sortDir() === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                        : undefined
+                    }
                     onClick={() => isSortable(col) && col.data && handleSort(col.data)}
                   >
                     <span class="ksui-datatable-th-inner">
@@ -920,9 +838,28 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
       {/* Empty state — outside the horizontally scrolling table so it stays centered on narrow viewports */}
       <Show when={initialized() && !loading() && paginatedData().length === 0}>
         <div class="ksui-datatable-empty">
-          {searchTerm()
-            ? props.noResultsMessage || "No results found."
-            : props.emptyContent?.() ?? (props.emptyMessage || "No data available.")}
+          <Show
+            when={searchTerm()}
+            fallback={
+              props.emptyContent ? (
+                props.emptyContent()
+              ) : (
+                <EmptyState
+                  compact
+                  title={props.emptyTitle ?? props.emptyMessage ?? "No data available."}
+                  description={props.emptyDescription}
+                  illustration={props.emptyIllustration}
+                  action={props.emptyAction}
+                />
+              )
+            }
+          >
+            <EmptyState
+              compact
+              title={props.noResultsMessage ?? "No results found."}
+              illustration={props.emptyIllustration}
+            />
+          </Show>
         </div>
       </Show>
 
@@ -958,6 +895,8 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
 
           <div class="ksui-datatable-pager">
             <button
+              type="button"
+              aria-label="Previous page"
               disabled={currentPage() <= 1}
               onClick={() => handlePageChange(currentPage() - 1)}
               class="ksui-datatable-pager-arrow"
@@ -971,6 +910,9 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
                   fallback={<span class="ksui-datatable-pager-ellipsis">...</span>}
                 >
                   <button
+                    type="button"
+                    aria-label={`Page ${p}`}
+                    aria-current={currentPage() === p ? "page" : undefined}
                     class={`ksui-datatable-pager-num ${currentPage() === p ? "ksui-datatable-pager-num-active" : ""}`}
                     onClick={() => handlePageChange(p as number)}
                   >
@@ -980,6 +922,8 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
               )}
             </For>
             <button
+              type="button"
+              aria-label="Next page"
               disabled={currentPage() >= totalPages()}
               onClick={() => handlePageChange(currentPage() + 1)}
               class="ksui-datatable-pager-arrow"

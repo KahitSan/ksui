@@ -94,6 +94,36 @@ export { default as MaskedValue, MASKED_VALUE, MASKED_PHP } from "./components/b
 export { default as RadioCardGroup } from "./components/base/RadioCardGroup";
 export { default as FormErrorBanner } from "./components/base/FormErrorBanner";
 export { default as TagPill } from "./components/base/TagPill";
+export {
+  default as CircularCheckbox,
+  type CircularCheckboxProps,
+  type CircularCheckboxState,
+} from "./components/base/CircularCheckbox";
+export {
+  default as EmptyState,
+  type EmptyStateProps,
+} from "./components/base/EmptyState";
+export {
+  Select,
+  FilterSelect,
+  type SelectProps,
+  type FilterSelectProps,
+  type SelectOption,
+} from "./components/base/Select";
+export {
+  default as IconStepper,
+  type IconStepperProps,
+  type IconStepperStep,
+  type IconStepperState,
+  type IconStepperIcon,
+} from "./components/base/IconStepper";
+export {
+  default as ScrollableTabs,
+  type ScrollableTabsProps,
+  type ScrollableTabItem,
+} from "./components/base/ScrollableTabs";
+export { default as ConfirmModal, type ConfirmModalProps } from "./components/composite/ConfirmModal";
+export { syncRowClass, type SyncRowState } from "./utils/sync-row";
 export { default as BadgeSelect, type BadgeSelectProps, type BadgeSelectOption } from "./components/base/BadgeSelect";
 export { default as DateTile, type DateTileProps } from "./components/base/DateTile";
 export { default as Button, type ButtonProps, type ButtonIntent, type ButtonVariant } from "./components/base/Button";
