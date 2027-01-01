@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createSignal, type JSX } from "solid-js";
 import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { checkPattern } from "../../../test/check-pattern";
 import { ResourcePage } from "./ResourcePage";
 import type { ResourceRow, ResourceUiSpec } from "./spec";
 
@@ -498,5 +499,73 @@ describe("ResourcePage non-blocking openDetail and reactive spec", () => {
         fetchImpl.mock.calls.some((args) => String(args[0]).includes("limit=25")),
       ).toBe(true),
     );
+  });
+});
+
+describe("ResourcePage canonical modal anatomy", () => {
+  const MULTI_SPEC: ResourceUiSpec = {
+    ...SPEC,
+    fields: [
+      { key: "name", label: "Name", type: "text", required: true, transform: "trim" },
+      { key: "email", label: "Email", type: "text", transform: "trimOrNull" },
+      { key: "phone", label: "Phone", type: "text", transform: "trimOrNull" },
+      { key: "notes", label: "Notes", type: "textarea", transform: "trimOrNull" },
+    ],
+    detail: [
+      { label: "Name", value: { type: "field", key: "name" } },
+      { label: "Email", value: { type: "field", key: "email" } },
+      { label: "Phone", value: { type: "field", key: "phone" } },
+      { label: "Notes", value: { type: "field", key: "notes" } },
+      { label: "Status", value: { type: "status", key: "archived", active: "Active", inactive: "Archived" } },
+    ],
+  };
+  const RICH_ROW: ResourceRow = {
+    id: 1,
+    name: "Acme Supplies",
+    email: "hello@acme.example",
+    phone: "555-0100",
+    notes: "Primary regional vendor for office equipment and supplies.",
+    archived: 1,
+  };
+
+  it("renders Create modal with ModalHeader, scrollable ModalBody 2-col grid, and sticky ModalFooter", async () => {
+    const fetchImpl = fetchFor([RICH_ROW], RICH_ROW);
+    render(() => <ResourcePage spec={MULTI_SPEC} host={host(() => true)} fetchImpl={fetchImpl} />);
+    fireEvent.click(screen.getByTestId("resources-add-btn"));
+
+    const modal = await screen.findByTestId("resources-create-modal");
+    const card = modal.closest(".ksui-modal-card") as HTMLElement;
+    expect(card.getAttribute("style")).toContain("42rem");
+    expect(modal.querySelector(".ksui-modal-header")).not.toBeNull();
+    expect(modal.querySelector(".ksui-modal-body")).not.toBeNull();
+    const footer = modal.querySelector(".ksui-modal-footer")!;
+    expect(footer.textContent).toContain("Cancel");
+    expect(footer.textContent).toContain("Create");
+    expect(modal.querySelector("form .grid")?.className).toContain("sm:grid-cols-2");
+    await checkPattern(document.body, "dialog");
+  });
+
+  it("renders Detail modal with 2xl entity layout, clean header, and footer action placement", async () => {
+    const fetchImpl = fetchFor([RICH_ROW], RICH_ROW);
+    render(() => <ResourcePage spec={MULTI_SPEC} host={host(() => true)} fetchImpl={fetchImpl} />);
+    await openDetail(fetchImpl, "Acme Supplies");
+
+    const modal = screen.getByTestId("resources-detail-modal");
+    const card = modal.closest(".ksui-modal-card") as HTMLElement;
+    expect(card.getAttribute("style")).toContain("42rem");
+
+    const header = modal.querySelector(".ksui-modal-header")!;
+    expect(header.querySelector("button[aria-label='Edit']")).toBeNull();
+    expect(header.querySelector("button[aria-label='Archive']")).toBeNull();
+    expect(header.querySelector("button[aria-label='Close']")).not.toBeNull();
+
+    const detail = screen.getByTestId("resource-entity-detail");
+    expect(detail.querySelector("dl")?.className).toContain("sm:grid-cols-2");
+
+    const footer = modal.querySelector(".ksui-modal-footer")!;
+    expect(footer.querySelector("button[aria-label='Archive']")).not.toBeNull();
+    expect(footer.textContent).toContain("Close");
+    expect(footer.querySelector("button[aria-label='Edit']")).not.toBeNull();
+    await checkPattern(document.body, "dialog");
   });
 });
