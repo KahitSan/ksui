@@ -552,7 +552,6 @@ export function ResourcePage<T extends ResourceRow>(
                 type="button"
                 intent="secondary"
                 variant="ghost"
-                class="ksui-resource-footer-btn ksui-resource-footer-btn--ghost"
                 onClick={() => {
                   setCreateOpen(false);
                   resetForm();
@@ -564,7 +563,6 @@ export function ResourcePage<T extends ResourceRow>(
                 type="button"
                 intent="primary"
                 variant="clip1"
-                class="ksui-resource-footer-btn ksui-resource-footer-btn--primary"
                 disabled={saving()}
                 onClick={handleCreate}
                 data-testid={`${spec.testIdPrefix}-form-submit`}
@@ -706,7 +704,6 @@ export function ResourcePage<T extends ResourceRow>(
                       type="button"
                       intent="secondary"
                       variant="ghost"
-                      class="ksui-resource-footer-btn ksui-resource-footer-btn--ghost"
                       onClick={closeDetail}
                     >
                       Close
@@ -723,7 +720,6 @@ export function ResourcePage<T extends ResourceRow>(
                           type="button"
                           intent="secondary"
                           variant="ghost"
-                          class="ksui-resource-footer-btn ksui-resource-footer-btn--ghost"
                           onClick={() => setEditing(false)}
                         >
                           Cancel
@@ -732,7 +728,6 @@ export function ResourcePage<T extends ResourceRow>(
                           type="button"
                           intent="primary"
                           variant="clip1"
-                          class="ksui-resource-footer-btn ksui-resource-footer-btn--primary"
                           disabled={saving()}
                           onClick={handleUpdate}
                           data-testid={`${spec.testIdPrefix}-form-submit`}
@@ -749,7 +744,6 @@ export function ResourcePage<T extends ResourceRow>(
                             type="button"
                             intent="danger"
                             variant="ghost"
-                            class="ksui-resource-footer-btn ksui-resource-footer-btn--danger"
                             icon={Archive}
                             onClick={() => handleArchive(row().id)}
                             title="Archive"
@@ -762,7 +756,6 @@ export function ResourcePage<T extends ResourceRow>(
                             type="button"
                             intent="secondary"
                             variant="ghost"
-                            class="ksui-resource-footer-btn ksui-resource-footer-btn--ghost"
                             icon={ArchiveRestore}
                             onClick={() => handleRestore(row().id)}
                             title="Restore"
@@ -778,7 +771,6 @@ export function ResourcePage<T extends ResourceRow>(
                         type="button"
                         intent="secondary"
                         variant="ghost"
-                        class="ksui-resource-footer-btn ksui-resource-footer-btn--ghost"
                         onClick={closeDetail}
                       >
                         Close
@@ -788,7 +780,6 @@ export function ResourcePage<T extends ResourceRow>(
                           type="button"
                           intent="primary"
                           variant="clip1"
-                          class="ksui-resource-footer-btn ksui-resource-footer-btn--primary"
                           icon={Pencil}
                           onClick={startEdit}
                           title="Edit"

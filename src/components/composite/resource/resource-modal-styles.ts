@@ -29,10 +29,6 @@ const STYLE_CSS = `
 .ksui-resource-footer-group{display:flex;align-items:center;gap:0.5rem;min-width:0;}
 .ksui-resource-footer-end{display:flex;width:100%;justify-content:flex-end;gap:0.5rem;}
 .ksui-resource-footer-actions{display:flex;align-items:center;gap:0.5rem;flex:none;}
-.ksui-resource-footer-btn{display:inline-flex;align-items:center;justify-content:center;gap:0.5rem;border-radius:0.25rem;padding:0.5rem 1rem;font-size:0.875rem;line-height:1.25rem;font-weight:500;cursor:pointer;white-space:nowrap;}
-.ksui-resource-footer-btn--ghost{background:transparent;border:1px solid transparent;color:var(--ks-fg-muted,#a1a1aa);}
-.ksui-resource-footer-btn--danger{background:transparent;border:1px solid transparent;color:var(--ks-danger-fg,#f87171);}
-.ksui-resource-footer-btn--primary{background:color-mix(in srgb,var(--ks-primary,#c9a961) 20%,transparent);border:1px solid color-mix(in srgb,var(--ks-primary,#c9a961) 60%,transparent);color:var(--ks-accent,#fbbf24);}
 @media (min-width:640px){
   .ksui-resource-form-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
   .ksui-resource-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));}

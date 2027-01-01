@@ -180,19 +180,25 @@ function restoreFocus(el: HTMLElement | null): void {
   }
 }
 
+function isVisibleElement(el: HTMLElement): boolean {
+  if (el.hidden) return false;
+  if (typeof getComputedStyle === "function" && getComputedStyle(el).display === "none") return false;
+  return true;
+}
+
 /**
- * Move initial modal focus to `[data-autofocus]`, the first form control
+ * Move initial modal focus to `[data-autofocus]`, the first visible form control
  * inside `.ksui-modal-body` (or the card), or the card container (`tabIndex=-1`).
  * Never auto-focus header buttons (info tooltips or close X) on open.
  */
 function focusInitialModalTarget(card: HTMLElement): void {
   const marker = card.querySelector<HTMLElement>("[data-autofocus]");
   if (marker) {
-    if (marker.matches(FOCUSABLE_SELECTOR)) {
+    if (marker.matches(FOCUSABLE_SELECTOR) && isVisibleElement(marker)) {
       marker.focus();
       return;
     }
-    const inner = marker.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+    const inner = Array.from(marker.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).find(isVisibleElement);
     if (inner) {
       inner.focus();
       return;
@@ -200,8 +206,8 @@ function focusInitialModalTarget(card: HTMLElement): void {
   }
   const body = card.querySelector<HTMLElement>(".ksui-modal-body");
   const input =
-    body?.querySelector<HTMLElement>(TEXT_INPUT_SELECTOR) ??
-    card.querySelector<HTMLElement>(TEXT_INPUT_SELECTOR);
+    Array.from(body?.querySelectorAll<HTMLElement>(TEXT_INPUT_SELECTOR) ?? []).find(isVisibleElement) ??
+    Array.from(card.querySelectorAll<HTMLElement>(TEXT_INPUT_SELECTOR)).find(isVisibleElement);
   if (input) {
     input.focus();
     return;
