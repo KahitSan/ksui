@@ -98,7 +98,7 @@ export default function AccountRadioPicker(props: AccountRadioPickerProps) {
         aria-invalid={props.invalid ? "true" : undefined}
         aria-describedby={props.describedBy}
         tabIndex={-1}
-        class="grid max-sm:grid-cols-2 sm:grid-cols-3 gap-2"
+        class="grid grid-cols-1 sm:grid-cols-2 gap-2"
         classList={{
           "rounded-lg border border-[var(--ks-danger,#ef4444)] p-1": !!props.invalid,
         }}
