@@ -131,6 +131,7 @@ export interface ModalProps {
   suspenseFallback?: JSX.Element;
   /** Optional local ErrorBoundary fallback for errors thrown inside modal content. */
   errorFallback?: (error: unknown, reset: () => void) => JSX.Element;
+  "data-testid"?: string;
   children: JSX.Element;
 }
 
@@ -183,6 +184,7 @@ export function Modal(props: ModalProps): JSX.Element {
     "ariaLabel",
     "suspenseFallback",
     "errorFallback",
+    "data-testid",
     "children",
   ]);
   // Variant is read once at mount; call sites pick it statically.
@@ -259,6 +261,7 @@ function ModalContentBoundary(props: {
   suspenseFallback?: JSX.Element;
   errorFallback?: (error: unknown, reset: () => void) => JSX.Element;
   onClose: () => void;
+  "data-testid"?: string;
   children: JSX.Element;
 }): JSX.Element {
   return (
@@ -338,6 +341,7 @@ function DialogModal(local: LocalProps): JSX.Element {
     <Portal>
       <dialog
         ref={dialogEl}
+        data-testid={local["data-testid"]}
         aria-modal="true"
         aria-label={local.ariaLabel}
         onCancel={handleCancel}
@@ -431,6 +435,7 @@ function SheetModal(local: LocalProps, size?: ModalSize): JSX.Element {
             onCleanup(useFocusTrap(el));
           }}
           tabIndex={-1}
+          data-testid={local["data-testid"]}
           role="dialog"
           aria-modal="true"
           aria-label={local.ariaLabel}

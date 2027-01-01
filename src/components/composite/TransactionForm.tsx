@@ -501,11 +501,7 @@ export default function TransactionForm(props: TransactionFormProps) {
       return;
     }
     setSubcategoryOptions(undefined);
-    void untrack(() =>
-      fetch(`/api/transactions/subcategories?applies_to=${appliesTo}`, {
-        credentials: "include",
-      }),
-    )
+    void untrack(() => fetch(`/api/transactions/subcategories?applies_to=${appliesTo}`, { credentials: "include" }))
       .then(async (res) => {
         if (!res.ok) return [] as { id: number; name: string }[];
         const data = (await res.json()) as {

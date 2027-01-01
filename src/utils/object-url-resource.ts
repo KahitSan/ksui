@@ -50,23 +50,36 @@ export function createObjectUrlResource(
     if (prev) URL.revokeObjectURL(prev);
   });
 
-  const url = Object.assign(() => query.data() ?? null, {
-    get state() {
-      const s = query.status();
-      if (s === "idle") return "unresolved" as const;
-      if (s === "initial") return "pending" as const;
-      if (s === "refreshing") return "refreshing" as const;
-      if (s === "error") return "errored" as const;
-      return "ready" as const;
+  const url = () => query.data() ?? null;
+  Object.defineProperties(url, {
+    state: {
+      enumerable: true,
+      get() {
+        const s = query.status();
+        if (s === "idle") return "unresolved" as const;
+        if (s === "initial") return "pending" as const;
+        if (s === "refreshing") return "refreshing" as const;
+        if (s === "error") return "errored" as const;
+        return "ready" as const;
+      },
     },
-    get loading() {
-      return query.isFetching();
+    loading: {
+      enumerable: true,
+      get() {
+        return query.isFetching();
+      },
     },
-    get error() {
-      return query.error();
+    error: {
+      enumerable: true,
+      get() {
+        return query.error();
+      },
     },
-    get latest() {
-      return query.data() ?? null;
+    latest: {
+      enumerable: true,
+      get() {
+        return query.data() ?? null;
+      },
     },
   });
 
