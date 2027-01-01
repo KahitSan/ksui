@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.76.0
+
+### Minor Changes
+
+- a2b63b0: Add `ExpandableCell` and `DataTableColumn.expandable` so truncated table cells can expand text and secondary notes inline downward via a borderless clickable caret without triggering row click handlers.
+
 ## 0.75.0
 
 ### Minor Changes
