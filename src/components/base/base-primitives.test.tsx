@@ -226,7 +226,7 @@ describe("IconStepper", () => {
     expect(items[0].getAttribute("data-step-state")).toBe("completed");
     expect(items[2].getAttribute("data-step-state")).toBe("upcoming");
 
-    fireEvent.click(screen.getByRole("button", { name: "Draft" }));
+    fireEvent.click(screen.getByRole("button", { name: "Draft (completed)" }));
     expect(onStepClick).toHaveBeenCalledTimes(1);
   });
 });

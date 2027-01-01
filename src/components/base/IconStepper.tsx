@@ -131,7 +131,7 @@ export default function IconStepper(props: IconStepperProps): JSX.Element {
                       class="ksui-istep-node"
                       data-state={step.state}
                       data-interactive="true"
-                      aria-label={step.label}
+                      aria-label={`${step.label} (${step.state})`}
                       onClick={() => onClick()(step, index())}
                     >
                       {(() => {

@@ -17,6 +17,7 @@ import Check from "../../icons/check";
 import ChevronDown from "../../icons/chevron-down";
 import X from "../../icons/x";
 import { injectCSS } from "../../utils/inject-css";
+import { filterSelectOptions } from "../../utils/select-options";
 
 const STYLE_ID = "ksui-select-style";
 
@@ -115,16 +116,7 @@ function SelectBase(props: SelectProps): JSX.Element {
   let searchRef: HTMLInputElement | undefined;
   let listboxRef: HTMLDivElement | undefined;
 
-  const filtered = createMemo(() => {
-    const q = query().trim().toLowerCase();
-    if (!q) return props.options;
-    return props.options.filter(
-      (o) =>
-        o.label.toLowerCase().includes(q) ||
-        o.value.toLowerCase().includes(q) ||
-        (o.description?.toLowerCase().includes(q) ?? false),
-    );
-  });
+  const filtered = createMemo(() => filterSelectOptions(props.options, query()));
 
   const selectedOption = createMemo(() =>
     props.options.find((o) => o.value === props.value),
@@ -275,8 +267,15 @@ function SelectBase(props: SelectProps): JSX.Element {
                   aria-label={props.searchPlaceholder ?? `Search ${props.ariaLabel ?? "options"}`}
                   placeholder={props.searchPlaceholder ?? "Search..."}
                   value={query()}
-                  onInput={(e) => setQuery(e.currentTarget.value)}
+                  onInput={(e) => {
+                    setQuery(e.currentTarget.value);
+                    nav.reset();
+                  }}
                   onKeyDown={(e) => {
+                    if (e.key === "Tab") {
+                      setOpen(false);
+                      return;
+                    }
                     nav.onKeyDown(e);
                   }}
                   class="ksui-select-search"
@@ -365,13 +364,12 @@ export type FilterSelectProps = Omit<SelectProps, "variant">;
 export function FilterSelect(props: FilterSelectProps): JSX.Element {
   return (
     <SelectBase
-      size="sm"
+      {...props}
+      size={props.size ?? "sm"}
       searchable={props.searchable ?? true}
       clearable={props.clearable ?? true}
+      dimBackdrop={props.dimBackdrop ?? true}
       variant="filter"
-      {...props}
     />
   );
 }
-
-export default Select;
