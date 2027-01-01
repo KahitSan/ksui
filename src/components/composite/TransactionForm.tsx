@@ -518,6 +518,16 @@ export default function TransactionForm(props: TransactionFormProps) {
       });
   });
 
+  const amountId = createUniqueId();
+  const transferFeeId = createUniqueId();
+  const dateTimeId = createUniqueId();
+  const backdateReasonId = createUniqueId();
+  const descriptionId = createUniqueId();
+  const refNumberId = createUniqueId();
+  const refNumberTransferId = createUniqueId();
+  const tinId = createUniqueId();
+  const payeeAddressId = createUniqueId();
+
   // True once the async resource has resolved at least once. Gates the
   // SearchableSelect mount so the loading-state placeholder shows while the
   // per-tenant options are still in flight.
@@ -692,6 +702,7 @@ export default function TransactionForm(props: TransactionFormProps) {
           >
             <div class={compact() ? "ks-transaction-compact-amount" : undefined}>
             <FormField
+              id={amountId}
               label={compact() ? "" : "Amount *"}
               hint={
                 !compact() &&
@@ -713,11 +724,13 @@ export default function TransactionForm(props: TransactionFormProps) {
                   ₱
                 </span>
                 <input
+                  id={amountId}
                   ref={setFieldRef("amount")}
                   type="number"
                   step="0.01"
                   min="0.01"
                   data-testid="transactions-form-amount"
+                  aria-label={compact() ? "Amount" : undefined}
                   aria-invalid={fieldError("amount") ? "true" : undefined}
                   aria-describedby={describedBy("amount")}
                   value={props.amount}
@@ -756,6 +769,7 @@ export default function TransactionForm(props: TransactionFormProps) {
                 data-testid="transactions-form-transfer-fee-field"
               >
                 <FormField
+                  id={transferFeeId}
                   label="Transfer fee *"
                   error={fieldError("transferFee")}
                   errorId={describedBy("transferFee")}
@@ -771,6 +785,7 @@ export default function TransactionForm(props: TransactionFormProps) {
                       ₱
                     </span>
                     <input
+                      id={transferFeeId}
                       ref={setFieldRef("transferFee")}
                       type="number"
                       step="0.01"
@@ -799,6 +814,7 @@ export default function TransactionForm(props: TransactionFormProps) {
 
           <div class={compact() ? "ks-transaction-compact-date" : undefined}>
           <FormField
+            id={withTime() ? dateTimeId : undefined}
             label={
               withTime()
                 ? compact()
@@ -836,6 +852,7 @@ export default function TransactionForm(props: TransactionFormProps) {
               }
             >
               <input
+                id={dateTimeId}
                 ref={setFieldRef("dateTime")}
                 type="datetime-local"
                 data-testid="transactions-form-datetime"
@@ -872,11 +889,13 @@ export default function TransactionForm(props: TransactionFormProps) {
           <Show when={props.isBackdated}>
             <div class="rounded-lg border border-[color-mix(in_srgb,var(--ks-warning,#f59e0b)_20%,transparent)] bg-[color-mix(in_srgb,var(--ks-warning,#f59e0b)_5%,transparent)] px-3 py-2">
               <FormField
+                id={backdateReasonId}
                 label="Backdate Reason *"
                 error={fieldError("backdateReason")}
                 errorId={describedBy("backdateReason")}
               >
                 <input
+                  id={backdateReasonId}
                   ref={setFieldRef("backdateReason")}
                   type="text"
                   data-testid="transactions-form-backdate-reason"
@@ -901,14 +920,17 @@ export default function TransactionForm(props: TransactionFormProps) {
 
           <div class={compact() ? "ks-transaction-compact-description" : undefined}>
           <FormField
+            id={descriptionId}
             label={compact() ? "" : "Description *"}
             error={fieldError("description")}
             errorId={describedBy("description")}
           >
             <input
+              id={descriptionId}
               ref={setFieldRef("description")}
               type="text"
               data-testid="transactions-form-description"
+              aria-label={compact() ? "Description" : undefined}
               aria-invalid={fieldError("description") ? "true" : undefined}
               aria-describedby={describedBy("description")}
               value={props.description}
@@ -969,8 +991,9 @@ export default function TransactionForm(props: TransactionFormProps) {
                   />
                 </FormField>
               </Show>
-              <FormField label={props.category === "sale" ? "Invoice ID" : "Receipt / Ref #"}>
+              <FormField id={refNumberId} label={props.category === "sale" ? "Invoice ID" : "Receipt / Ref #"}>
                 <input
+                  id={refNumberId}
                   type="text"
                   value={props.refNumber}
                   onInput={(e) => props.setRefNumber(e.currentTarget.value)}
@@ -998,11 +1021,13 @@ export default function TransactionForm(props: TransactionFormProps) {
                 <div class="grid grid-cols-2 gap-4">
                   <Show when={!savedTin()}>
                     <FormField
+                      id={tinId}
                       label="TIN (optional)"
                       error={fieldError("tin")}
                       errorId={describedBy("tin")}
                     >
                       <input
+                        id={tinId}
                         ref={setFieldRef("tin")}
                         type="text"
                         inputmode="numeric"
@@ -1032,8 +1057,9 @@ export default function TransactionForm(props: TransactionFormProps) {
                     </FormField>
                   </Show>
                   <Show when={!savedAddress() && props.setPayeeAddress}>
-                    <FormField label="Address (optional)">
+                    <FormField id={payeeAddressId} label="Address (optional)">
                       <input
+                        id={payeeAddressId}
                         type="text"
                         data-testid="form-payee-address-input"
                         value={props.payeeAddress ?? ""}
@@ -1056,8 +1082,9 @@ export default function TransactionForm(props: TransactionFormProps) {
             </Show>
           </Show>
           <Show when={!catConfig().showPayee}>
-            <FormField label="Reference #">
+            <FormField id={refNumberTransferId} label="Reference #">
               <input
+                id={refNumberTransferId}
                 type="text"
                 value={props.refNumber}
                 onInput={(e) => props.setRefNumber(e.currentTarget.value)}
