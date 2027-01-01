@@ -9,6 +9,10 @@ export interface AccountRadioPickerProps {
   ariaLabel: string;
   excludeId?: string;
   autoDefault?: boolean;
+  invalid?: boolean;
+  describedBy?: string;
+  onClearError?: () => void;
+  controlRef?: (el: HTMLElement | undefined) => void;
 }
 
 export default function AccountRadioPicker(props: AccountRadioPickerProps) {
@@ -37,6 +41,7 @@ export default function AccountRadioPicker(props: AccountRadioPickerProps) {
     if (list.length === 0) return;
     const wrapped = ((idx % list.length) + list.length) % list.length;
     props.onChange(list[wrapped].id.toString());
+    props.onClearError?.();
     buttonRefs[wrapped]?.focus();
   };
 
@@ -68,20 +73,35 @@ export default function AccountRadioPicker(props: AccountRadioPickerProps) {
       when={props.accounts.length > 0}
       fallback={
         <input
+          ref={(el) => props.controlRef?.(el)}
           type="number"
           value={props.value}
-          onInput={(e) => props.onChange(e.currentTarget.value)}
+          onInput={(e) => {
+            props.onChange(e.currentTarget.value);
+            props.onClearError?.();
+          }}
           aria-label={props.ariaLabel}
+          aria-invalid={props.invalid ? "true" : undefined}
+          aria-describedby={props.describedBy}
           placeholder="Account ID (financial-accounts module unavailable)"
           class="w-full bg-[color-mix(in_srgb,var(--ks-surface,#0f0f0f)_60%,transparent)] border border-[color-mix(in_srgb,var(--ks-border,rgba(39,39,42,0.5))_60%,transparent)] px-3 py-3 text-sm text-[var(--ks-fg,#ffffff)] ks-hud-clip-button focus:outline-none focus:border-[color-mix(in_srgb,var(--ks-accent,#fbbf24)_50%,transparent)]"
+          classList={{
+            "!border-[var(--ks-danger,#ef4444)] focus:!border-[var(--ks-danger,#ef4444)]": !!props.invalid,
+          }}
         />
       }
     >
       <div
+        ref={(el) => props.controlRef?.(el)}
         role="radiogroup"
         aria-label={props.ariaLabel}
+        aria-invalid={props.invalid ? "true" : undefined}
+        aria-describedby={props.describedBy}
         tabIndex={-1}
         class="grid max-sm:grid-cols-2 sm:grid-cols-3 gap-2"
+        classList={{
+          "rounded-lg border border-[var(--ks-danger,#ef4444)] p-1": !!props.invalid,
+        }}
         onKeyDown={onKeyDown}
       >
         <For each={visible()}>
@@ -95,7 +115,10 @@ export default function AccountRadioPicker(props: AccountRadioPickerProps) {
                 role="radio"
                 aria-checked={selected()}
                 tabIndex={isTabStop() ? 0 : -1}
-                onClick={() => props.onChange(a.id.toString())}
+                onClick={() => {
+                  props.onChange(a.id.toString());
+                  props.onClearError?.();
+                }}
                 class="group flex items-center gap-2 rounded-lg border px-3 py-3 text-left text-sm transition-colors cursor-pointer ks-hud-clip-top-left-bottom-right"
                 classList={{
                   "border-[color-mix(in_srgb,var(--ks-accent,#fbbf24)_50%,transparent)] bg-[color-mix(in_srgb,var(--ks-accent,#fbbf24)_10%,transparent)] text-[var(--ks-accent-hover,#fcd34d)]":

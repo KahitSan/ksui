@@ -7,7 +7,7 @@
 // advanced-fields toggle entirely, for a caller that locks `category` to one
 // value and never needs EWT/sharing (e.g. a "record my own expense" surface).
 
-import { batch, createEffect, createSignal, Show, For, type JSX } from "solid-js";
+import { batch, createEffect, createSignal, createUniqueId, Show, For, type JSX } from "solid-js";
 import X from "../../icons/x";
 import Upload from "../../icons/upload";
 import FileIcon from "../../icons/file";
@@ -221,8 +221,33 @@ const CATEGORY_FORM: Record<
   },
 };
 
+export type TransactionFormField =
+  | "amount"
+  | "transferFee"
+  | "dateTime"
+  | "backdateReason"
+  | "description"
+  | "sourceAccount"
+  | "destAccount"
+  | "tin";
+
+const FIELD_VALIDATION_ORDER: readonly TransactionFormField[] = [
+  "amount",
+  "transferFee",
+  "dateTime",
+  "backdateReason",
+  "description",
+  "sourceAccount",
+  "destAccount",
+  "tin",
+];
+
 export interface TransactionFormProps {
   error: string;
+  fieldErrors?: Partial<Record<TransactionFormField, string>>;
+  onClearFieldError?: (field: TransactionFormField) => void;
+  /** Monotonic counter incremented on failed submit to scroll and focus the first invalid field. */
+  validationAttempt?: number;
   saving: boolean;
   category: string;
   setCategory: (v: string) => void;
@@ -369,6 +394,38 @@ export default function TransactionForm(props: TransactionFormProps) {
     props.date ? `${props.date}T${(props.time || "00:00").slice(0, 5)}` : "";
   const catConfig = () =>
     CATEGORY_FORM[props.category] || CATEGORY_FORM.expense;
+  const errorIdPrefix = createUniqueId();
+  const fieldError = (field: TransactionFormField) =>
+    props.fieldErrors?.[field] || undefined;
+  const fieldErrorId = (field: TransactionFormField) =>
+    `${errorIdPrefix}-${field}-error`;
+  const describedBy = (field: TransactionFormField) =>
+    fieldError(field) ? fieldErrorId(field) : undefined;
+  const fieldRefs: Partial<Record<TransactionFormField, HTMLElement | undefined>> = {};
+  const setFieldRef =
+    (field: TransactionFormField) => (el: HTMLElement | undefined) => {
+      fieldRefs[field] = el;
+    };
+  let lastValidationAttempt = 0;
+  createEffect(() => {
+    const attempt = props.validationAttempt ?? 0;
+    if (attempt <= 0 || attempt === lastValidationAttempt) return;
+    lastValidationAttempt = attempt;
+    const errs = props.fieldErrors;
+    if (!errs) return;
+    const first = FIELD_VALIDATION_ORDER.find((f) => Boolean(errs[f]));
+    if (!first) return;
+    const el = fieldRefs[first];
+    if (!el) return;
+    if (typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    const focusTarget =
+      el.tabIndex >= 0 || el.matches("input, select, textarea, button, [role='radiogroup']")
+        ? el
+        : el.querySelector<HTMLElement>("button, input, select, textarea");
+    focusTarget?.focus?.();
+  });
   const [dragging, setDragging] = createSignal(false);
   const [cameraOpen, setCameraOpen] = createSignal(false);
   const [viewMode, setViewMode] = createSignal<"default" | "advanced">(
@@ -595,6 +652,7 @@ export default function TransactionForm(props: TransactionFormProps) {
       </Show>
 
       <form
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
           props.onSubmit();
@@ -637,18 +695,32 @@ export default function TransactionForm(props: TransactionFormProps) {
                   ? "Enter the receipt total before EWT"
                   : undefined
               }
+              error={fieldError("amount")}
+              errorId={describedBy("amount")}
             >
-              <div class="flex items-stretch gap-2 px-4 py-3 border bg-[color-mix(in_srgb,var(--ks-overlay-surface,#18181b)_60%,transparent)] border-[color-mix(in_srgb,var(--ks-border,rgba(39,39,42,0.5))_60%,transparent)] ks-hud-clip-button focus-within:border-[color-mix(in_srgb,var(--ks-focus-ring,#c9a961)_50%,transparent)] transition-colors">
+              <div
+                class="flex items-stretch gap-2 px-4 py-3 border bg-[color-mix(in_srgb,var(--ks-overlay-surface,#18181b)_60%,transparent)] border-[color-mix(in_srgb,var(--ks-border,rgba(39,39,42,0.5))_60%,transparent)] ks-hud-clip-button focus-within:border-[color-mix(in_srgb,var(--ks-focus-ring,#c9a961)_50%,transparent)] transition-colors"
+                classList={{
+                  "!border-[var(--ks-danger,#ef4444)] focus-within:!border-[var(--ks-danger,#ef4444)]":
+                    !!fieldError("amount"),
+                }}
+              >
                 <span class="self-center text-3xl font-bold text-[var(--ks-fg-subtle,#71717a)] tabular-nums">
                   ₱
                 </span>
                 <input
+                  ref={setFieldRef("amount")}
                   type="number"
                   step="0.01"
                   min="0.01"
                   data-testid="transactions-form-amount"
+                  aria-invalid={fieldError("amount") ? "true" : undefined}
+                  aria-describedby={describedBy("amount")}
                   value={props.amount}
-                  onInput={(e) => props.setAmount(e.currentTarget.value)}
+                  onInput={(e) => {
+                    props.setAmount(e.currentTarget.value);
+                    props.onClearFieldError?.("amount");
+                  }}
                   class="min-w-0 flex-1 bg-transparent text-2xl sm:text-3xl font-bold tabular-nums text-[var(--ks-fg,#ffffff)] placeholder-[var(--ks-input-border,#3f3f46)] focus:outline-none"
                   placeholder="0.00"
                   required
@@ -679,27 +751,43 @@ export default function TransactionForm(props: TransactionFormProps) {
                 class="animate-[fin-slide-fade-down_0.28s_ease-out]"
                 data-testid="transactions-form-transfer-fee-field"
               >
-                <FormField label="Transfer fee *">
-                  <div class="flex items-center gap-2 px-3 py-2 border bg-[var(--ks-overlay-surface,#18181b)] border-[color-mix(in_srgb,var(--ks-info,#38bdf8)_30%,transparent)] ks-hud-clip-button focus-within:border-[color-mix(in_srgb,var(--ks-info,#38bdf8)_60%,transparent)] transition-colors">
+                <FormField
+                  label="Transfer fee *"
+                  error={fieldError("transferFee")}
+                  errorId={describedBy("transferFee")}
+                >
+                  <div
+                    class="flex items-center gap-2 px-3 py-2 border bg-[var(--ks-overlay-surface,#18181b)] border-[color-mix(in_srgb,var(--ks-info,#38bdf8)_30%,transparent)] ks-hud-clip-button focus-within:border-[color-mix(in_srgb,var(--ks-info,#38bdf8)_60%,transparent)] transition-colors"
+                    classList={{
+                      "!border-[var(--ks-danger,#ef4444)] focus-within:!border-[var(--ks-danger,#ef4444)]":
+                        !!fieldError("transferFee"),
+                    }}
+                  >
                     <span class="text-lg font-bold text-[var(--ks-fg-subtle,#71717a)] tabular-nums">
                       ₱
                     </span>
                     <input
+                      ref={setFieldRef("transferFee")}
                       type="number"
                       step="0.01"
                       min="0.01"
                       data-testid="transactions-form-transfer-fee-amount"
+                      aria-invalid={fieldError("transferFee") ? "true" : undefined}
+                      aria-describedby={describedBy("transferFee")}
                       value={props.transferFeeAmount}
-                      onInput={(e) =>
-                        props.setTransferFeeAmount(e.currentTarget.value)
-                      }
+                      onInput={(e) => {
+                        props.setTransferFeeAmount(e.currentTarget.value);
+                        props.onClearFieldError?.("transferFee");
+                      }}
                       class="min-w-0 flex-1 bg-transparent text-lg font-semibold tabular-nums text-[var(--ks-fg,#ffffff)] placeholder-[var(--ks-input-border,#3f3f46)] focus:outline-none"
                       placeholder="0.00"
                     />
                   </div>
-                  <p class="mt-1 text-[10px] text-[var(--ks-fg-subtle,#71717a)]">
-                    Saved as a separate expense from the source account.
-                  </p>
+                  <Show when={!fieldError("transferFee")}>
+                    <p class="mt-1 text-[10px] text-[var(--ks-fg-subtle,#71717a)]">
+                      Saved as a separate expense from the source account.
+                    </p>
+                  </Show>
                 </FormField>
               </div>
             </Show>
@@ -716,31 +804,55 @@ export default function TransactionForm(props: TransactionFormProps) {
                 ? "TRANSACTION DATE"
                 : "Date *"
             }
+            error={fieldError("dateTime")}
+            errorId={describedBy("dateTime")}
           >
             <Show
               when={withTime()}
               fallback={
-                <DatePicker
-                  value={props.date}
-                  onChange={(d: string | null) => d && props.setDate(d)}
-                  disabled={!props.isAdmin}
-                />
+                <div
+                  ref={setFieldRef("dateTime")}
+                  aria-invalid={fieldError("dateTime") ? "true" : undefined}
+                  aria-describedby={describedBy("dateTime")}
+                  classList={{
+                    "rounded-lg border border-[var(--ks-danger,#ef4444)]":
+                      !!fieldError("dateTime"),
+                  }}
+                >
+                  <DatePicker
+                    value={props.date}
+                    onChange={(d: string | null) => {
+                      if (!d) return;
+                      props.setDate(d);
+                      props.onClearFieldError?.("dateTime");
+                    }}
+                    disabled={!props.isAdmin}
+                  />
+                </div>
               }
             >
               <input
+                ref={setFieldRef("dateTime")}
                 type="datetime-local"
                 data-testid="transactions-form-datetime"
                 aria-label="Transaction date and time"
+                aria-invalid={fieldError("dateTime") ? "true" : undefined}
+                aria-describedby={describedBy("dateTime")}
                 value={dateTimeValue()}
                 disabled={!props.isAdmin}
                 required
                 onInput={(e) => {
+                  props.onClearFieldError?.("dateTime");
                   const v = e.currentTarget.value;
                   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)) return;
                   props.setDate(v.slice(0, 10));
                   props.setTime?.(v.slice(11, 16));
                 }}
                 class="w-full bg-[color-mix(in_srgb,var(--ks-overlay-surface,#18181b)_60%,transparent)] border border-[color-mix(in_srgb,var(--ks-border,rgba(39,39,42,0.5))_60%,transparent)] px-3 py-3 text-sm text-[var(--ks-fg,#ffffff)] ks-hud-clip-button focus:outline-none focus:border-[color-mix(in_srgb,var(--ks-focus-ring,#c9a961)_50%,transparent)] disabled:opacity-60"
+                classList={{
+                  "!border-[var(--ks-danger,#ef4444)] focus:!border-[var(--ks-danger,#ef4444)]":
+                    !!fieldError("dateTime"),
+                }}
               />
             </Show>
             <Show when={!props.isAdmin}>
@@ -755,15 +867,27 @@ export default function TransactionForm(props: TransactionFormProps) {
 
           <Show when={props.isBackdated}>
             <div class="rounded-lg border border-[color-mix(in_srgb,var(--ks-warning,#f59e0b)_20%,transparent)] bg-[color-mix(in_srgb,var(--ks-warning,#f59e0b)_5%,transparent)] px-3 py-2">
-              <FormField label="Backdate Reason *">
+              <FormField
+                label="Backdate Reason *"
+                error={fieldError("backdateReason")}
+                errorId={describedBy("backdateReason")}
+              >
                 <input
+                  ref={setFieldRef("backdateReason")}
                   type="text"
                   data-testid="transactions-form-backdate-reason"
+                  aria-invalid={fieldError("backdateReason") ? "true" : undefined}
+                  aria-describedby={describedBy("backdateReason")}
                   value={props.backdateReason}
-                  onInput={(e) =>
-                    props.setBackdateReason(e.currentTarget.value)
-                  }
+                  onInput={(e) => {
+                    props.setBackdateReason(e.currentTarget.value);
+                    props.onClearFieldError?.("backdateReason");
+                  }}
                   class="w-full rounded-lg border border-[color-mix(in_srgb,var(--ks-warning,#f59e0b)_30%,transparent)] bg-[var(--ks-border,rgba(39,39,42,0.5))] px-3 py-2 text-sm text-[var(--ks-fg,#ffffff)] focus:border-[color-mix(in_srgb,var(--ks-focus-ring,#c9a961)_50%,transparent)] focus:outline-none"
+                  classList={{
+                    "!border-[var(--ks-danger,#ef4444)] focus:!border-[var(--ks-danger,#ef4444)]":
+                      !!fieldError("backdateReason"),
+                  }}
                   placeholder="Why are you backdating this transaction?"
                   required
                 />
@@ -772,13 +896,27 @@ export default function TransactionForm(props: TransactionFormProps) {
           </Show>
 
           <div class={compact() ? "ks-transaction-compact-description" : undefined}>
-          <FormField label={compact() ? "" : "Description *"}>
+          <FormField
+            label={compact() ? "" : "Description *"}
+            error={fieldError("description")}
+            errorId={describedBy("description")}
+          >
             <input
+              ref={setFieldRef("description")}
               type="text"
               data-testid="transactions-form-description"
+              aria-invalid={fieldError("description") ? "true" : undefined}
+              aria-describedby={describedBy("description")}
               value={props.description}
-              onInput={(e) => props.setDescription(e.currentTarget.value)}
+              onInput={(e) => {
+                props.setDescription(e.currentTarget.value);
+                props.onClearFieldError?.("description");
+              }}
               class="w-full bg-[color-mix(in_srgb,var(--ks-overlay-surface,#18181b)_60%,transparent)] border border-[color-mix(in_srgb,var(--ks-border,rgba(39,39,42,0.5))_60%,transparent)] px-3 py-3 text-sm text-[var(--ks-fg,#ffffff)] ks-hud-clip-button focus:outline-none focus:border-[color-mix(in_srgb,var(--ks-focus-ring,#c9a961)_50%,transparent)]"
+              classList={{
+                "!border-[var(--ks-danger,#ef4444)] focus:!border-[var(--ks-danger,#ef4444)]":
+                  !!fieldError("description"),
+              }}
               placeholder={catConfig().descPlaceholder}
               required
             />
@@ -855,17 +993,31 @@ export default function TransactionForm(props: TransactionFormProps) {
                 </Show>
                 <div class="grid grid-cols-2 gap-4">
                   <Show when={!savedTin()}>
-                    <FormField label="TIN (optional)">
+                    <FormField
+                      label="TIN (optional)"
+                      error={fieldError("tin")}
+                      errorId={describedBy("tin")}
+                    >
                       <input
+                        ref={setFieldRef("tin")}
                         type="text"
                         inputmode="numeric"
                         data-testid="form-payee-tin-input"
+                        aria-invalid={fieldError("tin") ? "true" : undefined}
+                        aria-describedby={describedBy("tin")}
                         value={props.payeeTin ?? ""}
-                        onInput={(e) => props.setPayeeTin!(e.currentTarget.value)}
+                        onInput={(e) => {
+                          props.setPayeeTin!(e.currentTarget.value);
+                          props.onClearFieldError?.("tin");
+                        }}
                         class="w-full bg-[color-mix(in_srgb,var(--ks-overlay-surface,#18181b)_60%,transparent)] border border-[color-mix(in_srgb,var(--ks-border,rgba(39,39,42,0.5))_60%,transparent)] px-3 py-3 text-sm text-[var(--ks-fg,#ffffff)] ks-hud-clip-button focus:outline-none focus:border-[color-mix(in_srgb,var(--ks-focus-ring,#c9a961)_50%,transparent)]"
+                        classList={{
+                          "!border-[var(--ks-danger,#ef4444)] focus:!border-[var(--ks-danger,#ef4444)]":
+                            !!fieldError("tin"),
+                        }}
                         placeholder="000-000-000-00000"
                       />
-                      <Show when={!isValidTin(props.payeeTin ?? "")}>
+                      <Show when={!fieldError("tin") && !isValidTin(props.payeeTin ?? "")}>
                         <p
                           data-testid="form-payee-tin-error"
                           class="mt-1 text-[10px] text-[var(--ks-danger,#ef4444)]"
@@ -923,7 +1075,7 @@ export default function TransactionForm(props: TransactionFormProps) {
                     value: opt.name,
                     label: opt.name,
                   }));
-                  list.unshift({ value: "", label: "— Uncategorised —" });
+                  list.unshift({ value: "", label: "Uncategorised" });
                   if (
                     props.subcategory &&
                     !list.some((o) => o.value === props.subcategory)
@@ -938,7 +1090,7 @@ export default function TransactionForm(props: TransactionFormProps) {
                 onChange={(opt) =>
                   props.setSubcategory(opt ? String(opt.value) : "")
                 }
-                placeholder="— Uncategorised —"
+                placeholder="Uncategorised"
                 searchPlaceholder="Search categories…"
                 triggerClass="w-full bg-[color-mix(in_srgb,var(--ks-overlay-surface,#18181b)_60%,transparent)] border border-[color-mix(in_srgb,var(--ks-border,rgba(39,39,42,0.5))_60%,transparent)] px-3 py-3 text-sm text-[var(--ks-fg,#ffffff)] ks-hud-clip-button cursor-pointer focus:outline-none focus:border-[color-mix(in_srgb,var(--ks-focus-ring,#c9a961)_50%,transparent)] flex items-center justify-between gap-2"
                 triggerLabelClass="truncate text-left flex-1 min-w-0"
@@ -979,6 +1131,14 @@ export default function TransactionForm(props: TransactionFormProps) {
             transferFeeEnabled={props.transferFeeEnabled}
             allowTransferFee={props.allowTransferFee}
             accountsFallback={props.accountsFallback}
+            sourceError={fieldError("sourceAccount")}
+            sourceErrorId={describedBy("sourceAccount")}
+            destError={fieldError("destAccount")}
+            destErrorId={describedBy("destAccount")}
+            onClearSourceError={() => props.onClearFieldError?.("sourceAccount")}
+            onClearDestError={() => props.onClearFieldError?.("destAccount")}
+            sourceRef={setFieldRef("sourceAccount")}
+            destRef={setFieldRef("destAccount")}
           />
           </div>
 

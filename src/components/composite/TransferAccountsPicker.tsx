@@ -18,6 +18,14 @@ export interface TransferAccountsPickerProps {
   amount: string;
   feeAmount: string;
   feeEnabled: boolean;
+  sourceError?: string;
+  sourceErrorId?: string;
+  destError?: string;
+  destErrorId?: string;
+  onClearSourceError?: () => void;
+  onClearDestError?: () => void;
+  sourceRef?: (el: HTMLElement | undefined) => void;
+  destRef?: (el: HTMLElement | undefined) => void;
 }
 
 interface AccountTileProps {
@@ -28,6 +36,8 @@ interface AccountTileProps {
   onEditRequest: () => void;
   tileTestId: string;
   clipClass: string;
+  invalid?: boolean;
+  describedBy?: string;
 }
 
 function AccountTile(p: AccountTileProps): JSX.Element {
@@ -37,15 +47,18 @@ function AccountTile(p: AccountTileProps): JSX.Element {
     <button
       type="button"
       data-testid={p.tileTestId}
+      aria-invalid={p.invalid ? "true" : undefined}
+      aria-describedby={p.describedBy}
       onClick={p.onEditRequest}
       class={`group flex flex-1 min-w-0 items-center gap-3 border px-4 py-3 text-left transition-colors cursor-pointer ${p.clipClass}`}
       classList={{
+        "!border-[var(--ks-danger,#ef4444)]": !!p.invalid,
         "border-[color-mix(in_srgb,var(--ks-info,#38bdf8)_40%,transparent)] bg-[color-mix(in_srgb,var(--ks-info,#38bdf8)_5%,transparent)] hover:bg-[color-mix(in_srgb,var(--ks-info,#38bdf8)_10%,transparent)]":
-          isFilled() && isFrom(),
+          !p.invalid && isFilled() && isFrom(),
         "border-[color-mix(in_srgb,var(--ks-warning,#f59e0b)_40%,transparent)] bg-[color-mix(in_srgb,var(--ks-warning,#f59e0b)_5%,transparent)] hover:bg-[color-mix(in_srgb,var(--ks-warning,#f59e0b)_10%,transparent)]":
-          isFilled() && !isFrom(),
+          !p.invalid && isFilled() && !isFrom(),
         "border-dashed border-[var(--ks-input-border,#3f3f46)] bg-[color-mix(in_srgb,var(--ks-overlay-surface,#18181b)_40%,transparent)] hover:border-[color-mix(in_srgb,var(--ks-warning,#f59e0b)_50%,transparent)] hover:bg-[color-mix(in_srgb,var(--ks-overlay-surface,#18181b)_60%,transparent)]":
-          !isFilled(),
+          !p.invalid && !isFilled(),
       }}
       aria-label={
         isFilled()
@@ -159,6 +172,8 @@ export default function TransferAccountsPicker(
           onEditRequest={() => props.setSourceAccount("")}
           tileTestId="transactions-form-transfer-tile-from"
           clipClass="ks-hud-clip-top-right-bottom-left"
+          invalid={!!props.sourceError}
+          describedBy={props.sourceError ? props.sourceErrorId : undefined}
         />
 
         <Show
@@ -249,22 +264,46 @@ export default function TransferAccountsPicker(
           onEditRequest={() => props.setDestAccount("")}
           tileTestId="transactions-form-transfer-tile-to"
           clipClass="ks-hud-clip-top-left-bottom-right"
+          invalid={!!props.destError}
+          describedBy={props.destError ? props.destErrorId : undefined}
         />
       </div>
+
+      <Show when={props.sourceAccount && props.sourceError}>
+        <p id={props.sourceErrorId} role="alert" class="mt-1 text-xs text-[var(--ks-danger,#ef4444)]">
+          {props.sourceError}
+        </p>
+      </Show>
+      <Show when={props.destAccount && props.destError}>
+        <p id={props.destErrorId} role="alert" class="mt-1 text-xs text-[var(--ks-danger,#ef4444)]">
+          {props.destError}
+        </p>
+      </Show>
 
       <Show when={!props.sourceAccount}>
         <div
           class="animate-[fin-slide-fade-down_0.28s_ease-out]"
           data-testid="transactions-form-transfer-source-picker"
         >
-          <FormField label={props.sourceLabel}>
+          <FormField
+            label={props.sourceLabel}
+            error={props.sourceError}
+            errorId={props.sourceError ? props.sourceErrorId : undefined}
+          >
             <AccountRadioPicker
               accounts={props.accounts}
               ariaLabel={props.sourceLabel}
               value={props.sourceAccount}
-              onChange={props.setSourceAccount}
+              onChange={(v) => {
+                props.setSourceAccount(v);
+                props.onClearSourceError?.();
+              }}
               excludeId={props.destAccount}
               autoDefault={false}
+              invalid={!!props.sourceError}
+              describedBy={props.sourceError ? props.sourceErrorId : undefined}
+              onClearError={props.onClearSourceError}
+              controlRef={props.sourceRef}
             />
           </FormField>
         </div>
@@ -274,14 +313,25 @@ export default function TransferAccountsPicker(
           class="animate-[fin-slide-fade-down_0.28s_ease-out]"
           data-testid="transactions-form-transfer-dest-picker"
         >
-          <FormField label={props.destLabel}>
+          <FormField
+            label={props.destLabel}
+            error={props.destError}
+            errorId={props.destError ? props.destErrorId : undefined}
+          >
             <AccountRadioPicker
               accounts={props.accounts}
               ariaLabel={props.destLabel}
               value={props.destAccount}
-              onChange={props.setDestAccount}
+              onChange={(v) => {
+                props.setDestAccount(v);
+                props.onClearDestError?.();
+              }}
               excludeId={props.sourceAccount}
               autoDefault={false}
+              invalid={!!props.destError}
+              describedBy={props.destError ? props.destErrorId : undefined}
+              onClearError={props.onClearDestError}
+              controlRef={props.destRef}
             />
           </FormField>
         </div>
