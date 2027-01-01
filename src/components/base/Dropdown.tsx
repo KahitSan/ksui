@@ -7,6 +7,7 @@ import {
   Show,
   type Component,
   type JSX,
+  untrack,
 } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { createListboxNav } from "../../behaviors/listbox-nav";
@@ -75,7 +76,7 @@ export default function Dropdown(props: DropdownProps): JSX.Element {
   const listboxId = `${uid}-listbox`;
   const [isOpen, setIsOpen] = createSignal(false);
   const [selectedItem, setSelectedItem] = createSignal<DropdownItem | undefined>(
-    props.items.find((item) => item.id === props.value),
+    untrack(() => props.items.find((item) => item.id === props.value)),
   );
   let containerRef: HTMLDivElement | undefined;
   let triggerRef: HTMLButtonElement | undefined;

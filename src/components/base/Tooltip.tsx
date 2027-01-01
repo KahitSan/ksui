@@ -57,19 +57,20 @@ interface TooltipProps {
 //     introduces a directive-based wiring API.
 export default function Tooltip(props: TooltipProps): JSX.Element {
   injectCSS(STYLE_ID, STYLE_CSS);
-  const tooltipId = props.id ?? createUniqueId();
+  const generatedId = createUniqueId();
+  const tooltipId = () => props.id ?? generatedId;
   const placement = () => props.placement ?? "top";
   const align = () => props.align ?? "center";
   return (
     <span
       class={`ksui-tooltip-wrap relative inline-flex group/tt ${props.class ?? ""}`}
       data-tooltip-wrap
-      aria-describedby={tooltipId}
+      aria-describedby={tooltipId()}
     >
       {props.children}
       <span
         role="tooltip"
-        id={tooltipId}
+        id={tooltipId()}
         class={`ksui-tooltip-bubble pointer-events-none absolute px-2 py-1 rounded-md bg-[var(--ks-overlay-surface,#18181b)] border border-[color-mix(in_srgb,var(--ks-border-strong,#3f3f46)_80%,transparent)] text-[11px] text-[var(--ks-fg,#ffffff)] transition-opacity duration-150 delay-150 z-50 shadow-lg ${
           align() === "start" ? "left-0" : "left-1/2 -translate-x-1/2"
         } ${props.wrap ? "whitespace-normal w-max max-w-[260px]" : "whitespace-nowrap"} ${

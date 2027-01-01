@@ -1,4 +1,5 @@
-import { createResource, createRoot, type Resource } from "solid-js";
+import { createRoot, type Resource } from "solid-js";
+import { createSafeQuery } from "./safe-query";
 import { getActiveWorkspaceId } from "./integration";
 import type { AvatarAccount } from "../components/base/AccountAvatar";
 
@@ -90,14 +91,48 @@ async function fetchAccountsIndex(wsId: number | string | null): Promise<IndexSh
 // before a reactive signal update fired.
 export function useAccountsIndex(): Resource<IndexShape> {
   if (!sharedResource) {
+    // Isolate module-level singleton reactivity inside createRoot to avoid owner warnings.
     createRoot((dispose) => {
       disposeSharedRoot = dispose;
-      const [data, { refetch }] = createResource(
+      const query = createSafeQuery(
         () => getActiveWorkspaceId(),
-        fetchAccountsIndex,
+        (wsId) => fetchAccountsIndex(wsId),
+        { initialValue: { byId: new Map(), nameById: new Map() }, keepPreviousData: true },
       );
-      sharedResource = data;
-      sharedRefetch = refetch;
+      const resource = () => query.data();
+      Object.defineProperties(resource, {
+        state: {
+          enumerable: true,
+          get() {
+            const s = query.status();
+            if (s === "idle") return "unresolved" as const;
+            if (s === "initial") return "pending" as const;
+            if (s === "refreshing") return "refreshing" as const;
+            if (s === "error") return "errored" as const;
+            return "ready" as const;
+          },
+        },
+        loading: {
+          enumerable: true,
+          get() {
+            return query.isFetching();
+          },
+        },
+        error: {
+          enumerable: true,
+          get() {
+            return query.error();
+          },
+        },
+        latest: {
+          enumerable: true,
+          get() {
+            return query.data();
+          },
+        },
+      });
+      sharedResource = resource as Resource<IndexShape>;
+      sharedRefetch = query.refetch;
     });
   } else {
     const currentWsId = getActiveWorkspaceId();

@@ -15,7 +15,7 @@
 // sheet variant uses a <div> overlay so child popovers Portaled into
 // document.body still compose above the backdrop via z-index.
 
-import { ErrorBoundary, JSX, Suspense, onCleanup, onMount, splitProps } from "solid-js";
+import { ErrorBoundary, JSX, Suspense, onCleanup, onMount, splitProps, untrack } from "solid-js";
 import { Portal } from "solid-js/web";
 import { lockPullToRefresh, unlockPullToRefresh, useFocusTrap } from "../../utils/dom";
 import { injectCSS } from "../../utils/inject-css";
@@ -101,10 +101,10 @@ function ModalErrorFallback(props: {
         <span>{message()}</span>
       </div>
       <div class="ksui-modal-error-actions">
-        <button type="button" class="ksui-modal-error-retry" onClick={props.onClose}>
+        <button type="button" class="ksui-modal-error-retry" onClick={() => props.onClose()}>
           Close
         </button>
-        <button type="button" class="ksui-modal-error-retry" onClick={props.reset}>
+        <button type="button" class="ksui-modal-error-retry" onClick={() => props.reset()}>
           Retry
         </button>
       </div>
@@ -186,8 +186,7 @@ export function Modal(props: ModalProps): JSX.Element {
     "children",
   ]);
   // Variant is read once at mount; call sites pick it statically.
-  if (props.variant === "sheet") return SheetModal(local, props.size);
-  return DialogModal(local);
+  return untrack(() => (props.variant === "sheet" ? SheetModal(local, props.size) : DialogModal(local)));
 }
 
 const FOCUSABLE_SELECTOR =
@@ -337,7 +336,6 @@ function DialogModal(local: LocalProps): JSX.Element {
 
   return (
     <Portal>
-      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */}
       <dialog
         ref={dialogEl}
         aria-modal="true"
@@ -426,7 +424,6 @@ function SheetModal(local: LocalProps, size?: ModalSize): JSX.Element {
   return (
     <Portal>
       <div ref={overlayEl} class="ksui-modal-sheet-overlay">
-        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
         <div class="ksui-modal-sheet-backdrop" onClick={handleBackdropClick} />
         <div
           ref={(el) => {

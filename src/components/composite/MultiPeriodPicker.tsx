@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
+import { createMemo, createSignal, For, Show, untrack, type JSX } from "solid-js";
 import { Portal } from "solid-js/web";
 import CalendarDays from "../../icons/calendar-days";
 import ChevronDown from "../../icons/chevron-down";
@@ -157,8 +157,8 @@ function defaultLabel(granularity: MultiPeriodGranularity, labels: MultiPeriodPi
 
 export default function MultiPeriodPicker(props: MultiPeriodPickerProps): JSX.Element {
   ensureStyle();
-  const now = props.now ?? new Date();
-  const current = dateParts(now, props.timeZone);
+  const now = untrack(() => props.now ?? new Date());
+  const current = untrack(() => dateParts(now, props.timeZone));
   const [open, setOpen] = createSignal(false);
   const [viewYear, setViewYear] = createSignal(current.year);
   const [viewMonth, setViewMonth] = createSignal(current.month);

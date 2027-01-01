@@ -132,8 +132,8 @@ function SelectBase(props: SelectProps): JSX.Element {
     },
     getAnchor: () => triggerRef,
     getPopup: () => popupRef,
-    minWidth: props.minWidth ?? 160,
-    maxHeight: props.maxHeight ?? 280,
+    minWidth: untrack(() => props.minWidth ?? 160),
+    maxHeight: untrack(() => props.maxHeight ?? 280),
   });
 
   const selectValue = (next: string) => {

@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, Show, type JSX } from "solid-js";
+import { createEffect, createSignal, For, Show, untrack, type JSX } from "solid-js";
 import Check from "../../icons/check";
 import ChevronRight from "../../icons/chevron-right";
 import LockKeyhole from "../../icons/lock-keyhole";
@@ -98,7 +98,7 @@ export interface LockedToolFieldProps {
 export default function LockedToolField(props: LockedToolFieldProps): JSX.Element {
   injectCSS(STYLE_ID, STYLE_CSS);
 
-  const [hidden, setHidden] = createSignal(readHidden(props.storageKey));
+  const [hidden, setHidden] = createSignal(untrack(() => readHidden(props.storageKey)));
   const [open, setOpen] = createSignal(false);
   const [enabling, setEnabling] = createSignal(false);
   const [enableError, setEnableError] = createSignal("");

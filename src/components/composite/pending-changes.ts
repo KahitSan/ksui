@@ -1,4 +1,5 @@
-import { createResource, onCleanup, type Accessor } from "solid-js";
+import { onCleanup, type Accessor } from "solid-js";
+import { createSafeQuery } from "../../utils/safe-query";
 import type { PendingChange } from "./OfflinePending";
 
 interface OfflineHandle {
@@ -18,19 +19,20 @@ function handle(): OfflineHandle | undefined {
  */
 export function createPendingChanges(plugin: Accessor<string> | string): Accessor<PendingChange[]> {
   const name = typeof plugin === "string" ? () => plugin : plugin;
-  const [changes, { refetch }] = createResource(
-    name,
+  const query = createSafeQuery(
+    () => name() || null,
     async (p) => (await handle()?.changes(p).catch(() => [])) ?? [],
+    { initialValue: [], dedupeInFlight: false },
   );
   // The host may set its handle after this list mounts; subscribe on first use too.
-  let stop = handle()?.on(() => void refetch());
+  let stop = handle()?.on(() => void query.refetch());
   const ensure = () => {
-    if (!stop) stop = handle()?.on(() => void refetch());
+    if (!stop) stop = handle()?.on(() => void query.refetch());
   };
   onCleanup(() => stop?.());
   return () => {
     ensure();
-    return changes.latest ?? [];
+    return query.data() ?? [];
   };
 }
 

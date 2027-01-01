@@ -1,7 +1,7 @@
 // Shared popup engine for ComboBox: debounced search, stale-response guard,
 // and popup lifecycle delegated to createPopupLayer.
 
-import { createEffect, createSignal, onCleanup } from "solid-js";
+import { createEffect, createSignal, onCleanup, untrack } from "solid-js";
 import { createPopupLayer } from "../../behaviors/popup-layer";
 import { formatLoadError } from "../../utils/load-error";
 
@@ -87,7 +87,7 @@ export function createPickerPopup<T>(cfg: {
   createEffect(() => {
     if (!open() || typeof window === "undefined") return;
     const handleReconnect = () => {
-      if (!open() || !hasSearchError() || loading()) return;
+      if (!open() || !hasSearchError() || untrack(loading)) return;
       retry();
     };
     const handleVisibility = () => {

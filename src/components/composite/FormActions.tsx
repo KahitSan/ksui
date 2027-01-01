@@ -48,8 +48,8 @@ export interface FormActionsProps {
 }
 
 export default function FormActions(props: FormActionsProps): JSX.Element {
-  const submitType = props.submitType ?? "button";
-  const submitHandler = submitType === "submit" ? undefined : props.onSubmit;
+  const submitType = () => props.submitType ?? "button";
+  const submitHandler = () => (submitType() === "submit" ? undefined : props.onSubmit?.());
   return (
     <div
       class={
@@ -59,14 +59,14 @@ export default function FormActions(props: FormActionsProps): JSX.Element {
     >
       <Button
         type="button"
-        onClick={props.onCancel}
+        onClick={() => props.onCancel()}
         intent="secondary"
         class="w-full sm:w-auto"
       >
         {props.cancelLabel ?? "Cancel"}
       </Button>
       <Button
-        type={submitType}
+        type={submitType()}
         onClick={submitHandler}
         disabled={(props.submitting ?? false) || (props.submitDisabled ?? false)}
         intent={props.danger ? "danger" : "primary"}

@@ -10,7 +10,7 @@ export default function TransferFeeChip(props: TransferFeeChipProps) {
     <button
       type="button"
       data-testid="transactions-form-transfer-fee-toggle"
-      onClick={props.onToggle}
+      onClick={() => props.onToggle()}
       class="flex items-center gap-1.5 self-center rounded-md border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer"
       classList={{
         "border-[color-mix(in_srgb,var(--ks-info,#38bdf8)_50%,transparent)] bg-[color-mix(in_srgb,var(--ks-info,#38bdf8)_15%,transparent)] text-[var(--ks-info-fg,#7dd3fc)] hover:bg-[color-mix(in_srgb,var(--ks-info,#38bdf8)_25%,transparent)]":

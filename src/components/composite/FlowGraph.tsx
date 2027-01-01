@@ -171,15 +171,20 @@ export const FlowGraph: Component<FlowGraphProps> = (props) => {
   // reach the correct sides). Falls back to declared order when positions tie.
   const outRank = createMemo(() => {
     const rank = new Map<GraphEdge, number>();
-    const cross = (id: string) => {
-      const p = laid().byId.get(id);
-      return p ? (vertical() ? p.x : p.y) : 0;
-    };
-    for (const es of ports().outBySource.values()) {
-      [...es]
-        .map((e, i) => ({ e, i }))
-        .sort((a, b) => cross(a.e.to) - cross(b.e.to) || a.i - b.i)
-        .forEach(({ e }, idx) => rank.set(e, idx));
+    const bySource = ports().outBySource;
+    const isVert = vertical();
+    const layoutById = laid().byId;
+    for (const es of bySource.values()) {
+      const ranked = [...es].map((e, i) => ({
+        e,
+        i,
+        pos: (() => {
+          const p = layoutById.get(e.to);
+          return p ? (isVert ? p.x : p.y) : 0;
+        })(),
+      }));
+      ranked.sort((a, b) => a.pos - b.pos || a.i - b.i);
+      ranked.forEach(({ e }, idx) => rank.set(e, idx));
     }
     return rank;
   });
@@ -496,11 +501,21 @@ export const FlowGraph: Component<FlowGraphProps> = (props) => {
                     role={clickable() ? "button" : undefined}
                     tabindex={clickable() ? 0 : undefined}
                     aria-label={base.sublabel ? `${base.label} — ${base.sublabel}` : base.label}
-                    onClick={clickable() ? () => selectNode(base.id) : undefined}
-                    onKeyDown={clickable() ? (ev) => activate(ev, base.id) : undefined}
-                    onPointerDown={canvas() ? () => (pendingNode = base.id) : undefined}
-                    onPointerEnter={canvas() ? () => setHover(base.id) : undefined}
-                    onPointerLeave={canvas() ? () => setHover(null) : undefined}
+                    onClick={() => {
+                      if (clickable()) selectNode(base.id);
+                    }}
+                    onKeyDown={(ev) => {
+                      if (clickable()) activate(ev, base.id);
+                    }}
+                    onPointerDown={() => {
+                      if (canvas()) pendingNode = base.id;
+                    }}
+                    onPointerEnter={() => {
+                      if (canvas()) setHover(base.id);
+                    }}
+                    onPointerLeave={() => {
+                      if (canvas()) setHover(null);
+                    }}
                   >
                     <div
                       // @ts-expect-error xmlns switches the foreignObject child back to HTML ns

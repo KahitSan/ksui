@@ -1,4 +1,5 @@
-import { createResource, createEffect, onCleanup, type Resource } from "solid-js";
+import { createEffect, onCleanup, type Resource } from "solid-js";
+import { createSafeQuery } from "./safe-query";
 
 export interface ObjectUrlOptions {
   /** Extra fetch init, merged after `credentials: "include"` (e.g. tenant headers). */
@@ -9,39 +10,39 @@ export interface ObjectUrlOptions {
  * Fetch a (typically authed, same-origin) resource and expose it as an object
  * URL (`blob:`) for an `<img src>` / `<a href>`. This is the proxy/blob pattern
  * for a privately-stored asset: the bytes come back through an app route that
- * enforces auth/ownership, never a public or signed third-party URL — so the
+ * enforces auth/ownership, never a public or signed third-party URL, so the
  * rendered src is a clean same-origin `blob:`, the storage origin is never
  * exposed, and there is no leakable bearer link.
  *
- * The href accessor is the resource source: when it changes, the new blob is
- * fetched and the previous object URL is revoked; the final one is revoked on
- * cleanup (a created object URL leaks until revoked). `url()` is null while
- * loading or on any failure — the consumer gates its own render — and
- * `url.loading` distinguishes the two.
- *
- * Domain-free: the consumer supplies the href and any init (headers/credentials);
- * this primitive assumes nothing about auth, tenancy, or endpoints.
+ * Backed by `createSafeQuery` so reading `url()` never suspends an ancestor
+ * `<Suspense>` boundary. Returns a `Resource`-compatible accessor (`url()`,
+ * `url.loading`, `url.latest`, `url.state`, `url.error`).
  */
 export function createObjectUrlResource(
   href: () => string | null | undefined,
   options: ObjectUrlOptions = {},
 ): Resource<string | null> {
-  const [url] = createResource(
+  const query = createSafeQuery(
     () => href() || null,
-    async (src) => {
-      const res = await fetch(src, { credentials: "include", ...options.init });
+    async (src, ctx) => {
+      const res = await fetch(src, {
+        credentials: "include",
+        ...options.init,
+        signal: options.init?.signal ?? ctx.signal,
+      });
       if (!res.ok) return null;
       const blob = await res.blob();
       return URL.createObjectURL(blob);
     },
+    { initialValue: null, keepPreviousData: false, dedupeInFlight: false },
   );
 
   // Revoke the previous object URL when the resolved value changes, and the
-  // final one on unmount. During a refetch the resource holds its prior value
+  // final one on unmount. During a refetch the query holds its prior value
   // (cur === prev), so an in-flight reload doesn't revoke a URL still on screen.
   let prev: string | null = null;
   createEffect(() => {
-    const cur = url() ?? null;
+    const cur = query.data() ?? null;
     if (prev && prev !== cur) URL.revokeObjectURL(prev);
     prev = cur;
   });
@@ -49,5 +50,25 @@ export function createObjectUrlResource(
     if (prev) URL.revokeObjectURL(prev);
   });
 
-  return url;
+  const url = Object.assign(() => query.data() ?? null, {
+    get state() {
+      const s = query.status();
+      if (s === "idle") return "unresolved" as const;
+      if (s === "initial") return "pending" as const;
+      if (s === "refreshing") return "refreshing" as const;
+      if (s === "error") return "errored" as const;
+      return "ready" as const;
+    },
+    get loading() {
+      return query.isFetching();
+    },
+    get error() {
+      return query.error();
+    },
+    get latest() {
+      return query.data() ?? null;
+    },
+  });
+
+  return url as Resource<string | null>;
 }

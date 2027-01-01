@@ -254,13 +254,17 @@ export default function SalesBodyEditor(props: SalesBodyEditorProps) {
             >
               <div class="space-y-1.5 max-h-56 overflow-y-auto rounded-md border border-[color-mix(in_srgb,var(--ks-success,#10b981)_15%,transparent)] p-2 bg-[var(--ks-overlay-surface,#18181b)]">
                 <For each={packages()}>
-                  {(pkg) => (
+                  {(pkg) => {
+                    const activeVariants = createMemo(() =>
+                      pkg.variants.filter((v) => v.is_active),
+                    );
+                    return (
                     <div class="space-y-1">
                       <div class="text-[11px] uppercase tracking-widest text-[var(--ks-fg-muted,#a1a1aa)]">
                         {pkg.name}
                       </div>
                       <div class="flex flex-wrap gap-1.5">
-                        <For each={pkg.variants.filter((v) => v.is_active)}>
+                        <For each={activeVariants()}>
                           {(v) => (
                             <button
                               type="button"
@@ -273,7 +277,8 @@ export default function SalesBodyEditor(props: SalesBodyEditorProps) {
                         </For>
                       </div>
                     </div>
-                  )}
+                    );
+                  }}
                 </For>
               </div>
             </Show>

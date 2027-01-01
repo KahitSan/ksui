@@ -3,9 +3,9 @@
 
 import { createSignal, onCleanup, onMount, Show, untrack } from "solid-js";
 import Button from "./Button";
+import Modal from "./Modal";
 import Camera from "../../icons/camera";
 import X from "../../icons/x";
-import { useFocusTrap } from "../../utils/dom";
 
 interface Props {
   onCapture: (file: File) => void;
@@ -37,9 +37,7 @@ export default function CameraCapture(props: Props) {
   const [error, setError] = createSignal("");
   const [captured, setCaptured] = createSignal<string | null>(null);
   let closeRef: HTMLButtonElement | undefined;
-  let dialogRef: HTMLDivElement | undefined;
   let actionsRef: HTMLDivElement | undefined;
-  let untrap: (() => void) | undefined;
   let left = false;
   const opener = document.activeElement as HTMLElement | null;
 
@@ -76,8 +74,8 @@ export default function CameraCapture(props: Props) {
   }
 
   onMount(async () => {
-    untrap = useFocusTrap(dialogRef);
-    closeRef?.focus();
+    // Re-focus after parent Modal's own onMount runs focusInitialModalTarget.
+    queueMicrotask(() => closeRef?.focus());
     stream()
       ?.getTracks()
       .forEach((t) => t.stop());
@@ -105,7 +103,6 @@ export default function CameraCapture(props: Props) {
     left = true;
     document.removeEventListener("keydown", onKeyDown, true);
     swallowHeldKey();
-    untrap?.();
     stream()
       ?.getTracks()
       .forEach((t) => t.stop());
@@ -149,15 +146,14 @@ export default function CameraCapture(props: Props) {
   }
 
   return (
-    <div
-      ref={dialogRef}
+    <Modal
+      onClose={() => props.onClose()}
+      size="lg"
+      padding="none"
+      ariaLabel="Camera"
       data-testid="camera-capture-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Camera"
-      class="fixed inset-0 z-[60] flex items-center justify-center bg-[var(--ks-overlay,rgba(0,0,0,0.7))] backdrop-blur-sm p-4"
     >
-      <div class="bg-[var(--ks-overlay-surface,#18181b)] rounded-xl border border-[var(--ks-border-strong,#3f3f46)] overflow-hidden max-w-lg w-full shadow-2xl">
+      <div class="overflow-hidden">
         <div class="flex items-center justify-between p-3 border-b border-[var(--ks-border,rgba(39,39,42,0.5))]">
           <span
             class="text-sm text-[var(--ks-fg,#ffffff)] font-medium flex items-center gap-2"
@@ -248,6 +244,6 @@ export default function CameraCapture(props: Props) {
           </div>
         </Show>
       </div>
-    </div>
+    </Modal>
   );
 }

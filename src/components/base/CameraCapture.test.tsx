@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CameraCapture from "./CameraCapture";
 import { checkPattern } from "../../test/check-pattern";
 
@@ -13,6 +13,20 @@ function camera(getUserMedia: () => Promise<MediaStream>) {
 }
 
 describe("CameraCapture", () => {
+  beforeEach(() => {
+    // jsdom lacks HTMLDialogElement.showModal/close, so mirror the open attribute.
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function showModal() {
+        this.setAttribute("open", "");
+      };
+    }
+    if (!HTMLDialogElement.prototype.close) {
+      HTMLDialogElement.prototype.close = function close() {
+        this.removeAttribute("open");
+      };
+    }
+  });
+
   afterEach(() => {
     cleanup();
     // A camera that left waits for a key release; the next test must not inherit it.

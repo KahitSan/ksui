@@ -90,10 +90,11 @@ export default function ActionMenu(props: ActionMenuProps): JSX.Element {
   };
   const openMenu = (edge: "first" | "last" = "first") => {
     setOpen(true);
-    queueMicrotask(() => {
+    const run = () => {
       updatePosition();
       focusItem(edge);
-    });
+    };
+    queueMicrotask(run);
   };
   const onDocumentKeyDown = (event: KeyboardEvent) => {
     if (!open() || event.key !== "Escape") return;

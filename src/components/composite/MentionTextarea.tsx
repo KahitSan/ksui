@@ -9,7 +9,7 @@
 import { Portal } from "solid-js/web";
 import { useTopLayer } from "../../utils/top-layer";
 import { usePopoverMount } from "../../utils/modal-layer";
-import { createEffect, createSignal, createUniqueId, For, onCleanup, onMount, Show, type JSX } from "solid-js";
+import { createEffect, createSignal, createUniqueId, For, onCleanup, onMount, Show, untrack, type JSX } from "solid-js";
 import UserRound from "../../icons/user-round";
 import Loader2 from "../../icons/loader-2";
 
@@ -194,10 +194,10 @@ export default function MentionTextarea(props: MentionTextareaProps): JSX.Elemen
     if (!open()) return;
     const q = debouncedQuery().trim();
     const token = ++activeFetchToken;
-    setLoading(true);
+    if (untrack(results).length === 0) setLoading(true);
     const params = new URLSearchParams({ status: "active", limit: String(FETCH_LIMIT) });
     if (q) params.set("search", q);
-    fetch(`/api/clients?${params.toString()}`, { credentials: "include" })
+    untrack(() => fetch(`/api/clients?${params.toString()}`, { credentials: "include" }))
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((json) => {
         if (token !== activeFetchToken) return;

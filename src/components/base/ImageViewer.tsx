@@ -74,7 +74,6 @@ export default function ImageViewer(props: Props) {
   };
 
   return (
-    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
     <dialog
       ref={dialogEl}
       aria-modal="true"
@@ -86,7 +85,7 @@ export default function ImageViewer(props: Props) {
       <button
         type="button"
         aria-label="Close"
-        onClick={props.onClose}
+        onClick={() => props.onClose()}
         class="ksui-imgviewer-close"
       >
         <X size={22} />

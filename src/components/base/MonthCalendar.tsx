@@ -1,4 +1,4 @@
-import { For, createMemo, createUniqueId, type JSX } from "solid-js";
+import { For, Show, createMemo, createUniqueId, type JSX } from "solid-js";
 import ChevronLeft from "../../icons/chevron-left";
 import ChevronRight from "../../icons/chevron-right";
 import { injectCSS } from "../../utils/inject-css";
@@ -189,7 +189,7 @@ function NavigationIconButton(props: NavigationIconButtonProps) {
       type="button"
       aria-label={props.label}
       class={joinClasses("ksui-month-calendar__button ksui-month-calendar__nav-button", props.class)}
-      onClick={props.onClick}
+      onClick={() => props.onClick()}
     >
       {props.direction === "previous"
         ? <ChevronLeft size={16} aria-hidden="true" />
@@ -206,15 +206,17 @@ interface TodayButtonProps {
 }
 
 function TodayButton(props: TodayButtonProps) {
-  return props.visible ? (
-    <button
-      type="button"
-      class={joinClasses("ksui-month-calendar__button ksui-month-calendar__today-button", props.class)}
-      onClick={props.onClick}
-    >
-      {props.label}
-    </button>
-  ) : null;
+  return (
+    <Show when={props.visible}>
+      <button
+        type="button"
+        class={joinClasses("ksui-month-calendar__button ksui-month-calendar__today-button", props.class)}
+        onClick={() => props.onClick()}
+      >
+        {props.label}
+      </button>
+    </Show>
+  );
 }
 
 function CalendarNavigation(props: CalendarNavigationProps) {

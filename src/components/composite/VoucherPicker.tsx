@@ -10,7 +10,7 @@
 import { Modal } from "../base/Modal";
 import { highlightMatch } from "../../utils/highlight";
 import { todayDateStr } from "../../utils/parse-date";
-import { createEffect, createMemo, createSignal, For, onCleanup, Show, type JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack, type JSX } from "solid-js";
 import Ticket from "../../icons/ticket";
 import X from "../../icons/x";
 import Search from "../../icons/search";
@@ -310,7 +310,7 @@ export default function VoucherPicker(props: VoucherPickerProps): JSX.Element {
   createEffect(() => {
     if (!open()) return;
     const search = debouncedQuery();
-    loadPage(1, search, false);
+    untrack(() => loadPage(1, search, false));
   });
 
   const hasMore = createMemo(() => vouchers().length < total());
@@ -331,7 +331,7 @@ export default function VoucherPicker(props: VoucherPickerProps): JSX.Element {
     if (!el || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting)) loadNext();
+        if (entries.some((e) => e.isIntersecting)) untrack(() => loadNext());
       },
       { rootMargin: "120px" },
     );

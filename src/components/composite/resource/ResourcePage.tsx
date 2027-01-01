@@ -17,6 +17,7 @@ import {
   Show,
   type Component,
   type JSX,
+  untrack,
 } from "solid-js";
 import { createStore } from "solid-js/store";
 import Plus from "../../../icons/plus";
@@ -124,10 +125,11 @@ export function ResourcePage<T extends ResourceRow>(
   props: ResourcePageProps<T>
 ) {
   ensureResourceModalStyles();
-  const spec = props.spec;
+  const spec = untrack(() => props.spec);
   const ep = endpoints(spec);
-  const doFetch =
-    props.fetchImpl ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
+  const doFetch = untrack(
+    () => props.fetchImpl ?? ((...a: Parameters<typeof fetch>) => fetch(...a)),
+  );
 
   // Read the host config ONCE so the component is robust against a consumer
   // passing an inline `host={{...}}` literal (which Solid re-evaluates on each
@@ -138,7 +140,7 @@ export function ResourcePage<T extends ResourceRow>(
     requestInit: hostRequestInit,
     refetchKey,
     headerActions,
-  } = props.host;
+  } = untrack(() => props.host);
   const can = (key: string) => hostCan?.(key) ?? true;
   const canView = () => can(spec.permissions.view);
   const canCreate = () => can(spec.permissions.create ?? spec.permissions.edit[0]);
@@ -412,31 +414,59 @@ export function ResourcePage<T extends ResourceRow>(
     data: c.key,
     title: c.title,
     orderable: c.orderable ?? false,
-    render: (_v, _t, row) => {
-      const device = deviceChange(row);
-      if (device) {
-        if (props.offlineTba?.includes(c.key)) return <span class="text-[var(--ks-fg-muted,#a1a1aa)] text-sm">TBA</span>;
-        if (c.key !== titleKey) return renderCell(spec, c, row, openDetail);
-        // Not a button: there is no saved record to open yet.
-        return (
-          <span class="inline-flex items-center gap-1.5 text-[var(--ks-fg,#ffffff)]">
-            {String(row[c.key] ?? device.label ?? device.action)}
-            <SyncStatusIcon state={syncStateOf(device.status)} />
-          </span>
-        );
+    render: (_v, _t, row) => renderTableCell(c, row),
+  }));
+
+  function renderTableCell(c: ResourceUiSpec["columns"][number], row: ResourceRow) {
+    const device = deviceChange(row);
+    if (device) {
+      if (props.offlineTba?.includes(c.key)) {
+        return <span class="text-[var(--ks-fg-muted,#a1a1aa)] text-sm">TBA</span>;
       }
-      const edit = edits().get(String(row.id));
-      // A waiting edit shows the values the person saved, not the old ones.
-      const shown = edit?.row ? ({ ...row, ...edit.row, id: row.id } as ResourceRow) : row;
-      if (!edit || c.key !== titleKey) return renderCell(spec, c, shown, openDetail);
+      if (c.key !== titleKey) return renderCell(spec, c, row, openDetail);
+      // Not a button: there is no saved record to open yet.
       return (
-        <span class="inline-flex items-center gap-1.5">
-          {renderCell(spec, c, shown, openDetail)}
-          <SyncStatusIcon state={syncStateOf(edit.status)} />
+        <span class="inline-flex items-center gap-1.5 text-[var(--ks-fg,#ffffff)]">
+          {String(row[c.key] ?? device.label ?? device.action)}
+          <SyncStatusIcon state={syncStateOf(device.status)} />
         </span>
       );
-    },
-  }));
+    }
+    const edit = edits().get(String(row.id));
+    // A waiting edit shows the values the person saved, not the old ones.
+    const shown = edit?.row ? ({ ...row, ...edit.row, id: row.id } as ResourceRow) : row;
+    if (!edit || c.key !== titleKey) return renderCell(spec, c, shown, openDetail);
+    return (
+      <span class="inline-flex items-center gap-1.5">
+        {renderCell(spec, c, shown, openDetail)}
+        <SyncStatusIcon state={syncStateOf(edit.status)} />
+      </span>
+    );
+  }
+
+  const fetchListRows = async (
+    params: FetchParams,
+  ): Promise<FetchResult<ResourceRow>> => {
+    const q = buildListQuery(spec, params, filterState);
+    let res: Response;
+    try {
+      res = await doFetch(`${ep.list}?${q}`, reqInit());
+    } catch {
+      setListError({ message: spec.labels.networkError, offlineMiss: false });
+      return emptyList();
+    }
+    if (!res.ok) {
+      const e = await listErrorFrom(
+                res,
+                spec.labels.listErrorFallback ?? LIST_ERROR_FALLBACK
+              );
+              setListError(e);
+              return emptyList();
+            }
+            const result = (await res.json()) as FetchResult<ResourceRow>;
+            setListError(null);
+            return result;
+  };
 
   return (
     <Show when={canView()}>
@@ -470,29 +500,7 @@ export function ResourcePage<T extends ResourceRow>(
             return refetchKey?.();
           }}
           transformRows={props.offlinePlugin ? withDeviceRows : undefined}
-          fetchFn={async (
-            params: FetchParams
-          ): Promise<FetchResult<ResourceRow>> => {
-            const q = buildListQuery(spec, params, filterState);
-            let res: Response;
-            try {
-              res = await doFetch(`${ep.list}?${q}`, reqInit());
-            } catch {
-              setListError({ message: spec.labels.networkError, offlineMiss: false });
-              return emptyList();
-            }
-            if (!res.ok) {
-              const e = await listErrorFrom(
-                res,
-                spec.labels.listErrorFallback ?? LIST_ERROR_FALLBACK
-              );
-              setListError(e);
-              return emptyList();
-            }
-            const result = (await res.json()) as FetchResult<ResourceRow>;
-            setListError(null);
-            return result;
-          }}
+          fetchFn={fetchListRows}
           columns={columns}
           searching={true}
           ordering={true}

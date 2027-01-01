@@ -9,6 +9,7 @@ import {
   onCleanup,
   onMount,
   Show,
+  untrack,
   type JSX,
 } from "solid-js";
 import Banknote from "../../icons/banknote";
@@ -85,7 +86,7 @@ export default function PaymentAccountPicker(props: PaymentAccountPickerProps): 
   const reportCount = (n: number) => props.onCountChange?.(n);
   const fetchAccounts = async () => {
     const token = ++activeFetchToken;
-    setLoading(true);
+    if (accounts().length === 0) setLoading(true);
     setError(null);
     try {
       const r = await fetch("/api/financial-accounts?status=active&limit=200");
@@ -118,7 +119,7 @@ export default function PaymentAccountPicker(props: PaymentAccountPickerProps): 
   // selected (preserves an explicit reset to null).
   createEffect(() => {
     if (props.selected) return;
-    if (loading()) return;
+    if (untrack(loading)) return;
     const first = accounts()[0];
     if (first) props.onChange(first);
   });

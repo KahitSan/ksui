@@ -109,8 +109,8 @@ export default function RadioCardGroup<T>(props: RadioCardGroupProps<T>): JSX.El
     >
       <For each={props.options}>
         {(option, i) => {
-          const k = keyAt(option);
-          const selected = () => props.value === k;
+          const k = () => keyAt(option);
+          const selected = () => props.value === k();
           return (
             <button
               ref={(el) => (buttonRefs[i()] = el)}
@@ -119,7 +119,7 @@ export default function RadioCardGroup<T>(props: RadioCardGroupProps<T>): JSX.El
               aria-checked={selected()}
               aria-disabled={props.disabled}
               tabIndex={props.disabled ? -1 : roving.tabIndexFor(i())}
-              onClick={() => !props.disabled && props.onChange(k)}
+              onClick={() => !props.disabled && props.onChange(k())}
               class={`group flex items-center gap-2 rounded-lg border px-3 py-3 text-left text-sm transition-colors cursor-pointer ${props.itemClass ?? ""}`}
               classList={{
                 "opacity-50 pointer-events-none cursor-not-allowed": !!props.disabled,

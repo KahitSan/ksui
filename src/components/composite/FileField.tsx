@@ -14,7 +14,7 @@
 // host-brand classes (standalone-library rule).
 
 import type { Component, JSX } from "solid-js";
-import { Match, Show, Switch, createSignal } from "solid-js";
+import { Match, Show, Switch, createSignal, untrack } from "solid-js";
 import UploadCloud from "../../icons/cloud-upload";
 import FileIcon from "../../icons/file";
 import ImageOff from "../../icons/image-off";
@@ -83,11 +83,11 @@ function formatSize(bytes: number): string {
 
 export const FileField: Component<FileFieldProps> = (props) => {
   injectCSS(STYLE_ID, STYLE_CSS);
-  const [status, setStatus] = createSignal<FileFieldStatus>(props.value ? "done" : "empty");
+  const [status, setStatus] = createSignal<FileFieldStatus>(untrack(() => (props.value ? "done" : "empty")));
   // The handle currently shown. Seeded from props.value, and updated locally on a
   // fresh upload so the done card shows even when the parent doesn't echo onChange
   // back into `value` (controlled and uncontrolled both work).
-  const [current, setCurrent] = createSignal<AssetHandle | null>(props.value ?? null);
+  const [current, setCurrent] = createSignal<AssetHandle | null>(untrack(() => props.value ?? null));
   const [dragging, setDragging] = createSignal(false);
   const [previewUrl, setPreviewUrl] = createSignal<string | null>(null);
   const [previewFailed, setPreviewFailed] = createSignal(false);
@@ -136,7 +136,9 @@ export const FileField: Component<FileFieldProps> = (props) => {
   };
 
   // If a value handle is supplied at mount, load its preview eagerly.
-  if (props.value) loadPreview(props.value);
+  untrack(() => {
+    if (props.value) loadPreview(props.value);
+  });
 
   const pick = () => {
     if (props.disabled) return;

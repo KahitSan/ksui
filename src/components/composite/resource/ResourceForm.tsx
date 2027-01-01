@@ -1,7 +1,7 @@
 // The create/edit form: one control per declared field (text / textarea /
 // select) on the FormField + Button shell. Form state is owned by ResourcePage
 // and passed in, so one instance backs both the create and edit modals.
-import { For, Show } from "solid-js";
+import { For, Show, untrack } from "solid-js";
 import FormField from "../../base/FormField";
 import Button from "../../base/Button";
 import { INPUT_CLASS } from "../../../utils/INPUT_CLASS";
@@ -20,11 +20,12 @@ export interface ResourceFormProps {
 }
 
 function Field(props: { spec: ResourceUiSpec; field: UiField; value: string; setValue: (v: string) => void }) {
-  const f = props.field;
-  const testId =
+  const f = untrack(() => props.field);
+  const testId = untrack(() =>
     f.type === "text" && (f as { required?: boolean }).required
       ? `${props.spec.testIdPrefix}-form-${f.key}`
-      : undefined;
+      : undefined,
+  );
   return (
     <FormField label={f.label}>
       <Show when={f.type === "select"}>
