@@ -28,4 +28,30 @@ test.describe("DataTable", () => {
     const style = page.locator("style#ksui-datatable-style");
     await expect(style).toBeAttached();
   });
+
+  test("expands overflowing cells downward via borderless caret without triggering row click", async ({
+    page,
+  }) => {
+    const wrap = page.getByTestId("expandable-table-wrap");
+    const longCell = wrap.getByTestId("expandable-row-1");
+    const shortCell = wrap.getByTestId("expandable-row-2");
+
+    const caret = longCell.getByTestId("expandable-cell-caret");
+    await expect(caret).toBeVisible();
+    await expect(shortCell.getByTestId("expandable-cell-caret")).toHaveCount(0);
+
+    await expect(longCell).toHaveAttribute("data-expanded", "false");
+    const borderWidth = await caret.evaluate((el) => getComputedStyle(el).borderTopWidth);
+    expect(borderWidth).toBe("0px");
+
+    await caret.click();
+    await expect(longCell).toHaveAttribute("data-expanded", "true");
+    await expect(caret).toHaveAttribute("aria-expanded", "true");
+    await expect(wrap.getByTestId("expandable-row-click")).toHaveText("none");
+
+    const whiteSpace = await longCell
+      .locator(".ksui-expandable-primary")
+      .evaluate((el) => getComputedStyle(el).whiteSpace);
+    expect(whiteSpace).toBe("normal");
+  });
 });

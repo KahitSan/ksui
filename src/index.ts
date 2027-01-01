@@ -207,6 +207,10 @@ export {
   type FetchParams,
   type FetchResult,
 } from "./components/base/DataTable";
+export {
+  default as ExpandableCell,
+  type ExpandableCellProps,
+} from "./components/base/ExpandableCell";
 
 // ---------------------------------------------------------------------------
 // Composite components

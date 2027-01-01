@@ -7,6 +7,7 @@ import {
   DataTable,
   type DataTableColumn,
 } from "../src/components/base/DataTable";
+import ExpandableCell from "../src/components/base/ExpandableCell";
 import ComboBox from "../src/components/composite/ComboBox";
 import SearchableSelect, {
   type SearchableOption,
@@ -251,10 +252,44 @@ function DatePickerSection() {
 }
 
 function DataTableSection() {
+  const [clickedRow, setClickedRow] = createSignal<string>("none");
+  const expandableColumns: DataTableColumn<{ id: number; description: string; note: string }>[] = [
+    {
+      data: "description",
+      title: "Description",
+      render: (val, _type, row) => (
+        <ExpandableCell
+          text={String(val ?? "")}
+          secondary={() => <span>{row.note}</span>}
+          testId={`expandable-row-${row.id}`}
+        />
+      ),
+    },
+    { data: "note", title: "Note", expandable: true },
+  ];
+  const expandableRows = [
+    {
+      id: 1,
+      description:
+        "Monthly maintenance and recurring service invoice covering scheduled inspection across all floors and rooftop units",
+      note: "Approved after verifying vendor delivery slip and updated schedule for next quarter.",
+    },
+    { id: 2, description: "Short entry", note: "Brief" },
+  ];
   return (
     <section data-testid="datatable-section">
       <h2>DataTable</h2>
       <DataTable columns={COLUMNS} data={DATA} />
+      <div data-testid="expandable-table-wrap" style={{ "max-width": "520px", "margin-top": "16px" }}>
+        <DataTable
+          columns={expandableColumns}
+          data={expandableRows}
+          searching={false}
+          paging={false}
+          onRowClick={(row) => setClickedRow(String(row.id))}
+        />
+        <p data-testid="expandable-row-click">{clickedRow()}</p>
+      </div>
     </section>
   );
 }

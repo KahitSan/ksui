@@ -49,6 +49,7 @@ import ChevronUp from "../../icons/chevron-up";
 import ChevronsUpDown from "../../icons/chevrons-up-down";
 import DatePicker from "./DatePicker";
 import EmptyState from "./EmptyState";
+import ExpandableCell from "./ExpandableCell";
 import { Select } from "./Select";
 import { ensureDataTableStyle } from "./datatable-styles";
 
@@ -77,6 +78,8 @@ export interface DataTableColumn<T extends DataTableRow> {
   ) => JSX.Element | string;
   orderable?: boolean;
   className?: string;
+  /** Wrap plain-text cells in ExpandableCell so truncated text expands downward via a caret. */
+  expandable?: boolean;
 }
 
 /** Generic fetch result returned by fetchFn */
@@ -640,7 +643,11 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
         search: searchTerm(),
       });
     }
-    return String(col.data ? (row[col.data] ?? "") : "");
+    const text = String(col.data ? (row[col.data] ?? "") : "");
+    if (col.expandable) {
+      return <ExpandableCell text={text} />;
+    }
+    return text;
   }
 
   function getHeader(col: DataTableColumn<T>) {
@@ -806,7 +813,9 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
                       >
                         <For each={columns()}>
                           {(col) => (
-                            <td class={`ksui-datatable-td ${col.className || ""}`}>
+                            <td
+                              class={`ksui-datatable-td ${col.expandable ? "ksui-datatable-td-expandable" : ""} ${col.className || ""}`}
+                            >
                               {renderCell(col, row, rowIndex())}
                             </td>
                           )}
