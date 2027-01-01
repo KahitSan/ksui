@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.77.0
+
+### Minor Changes
+
+- 2f733b9: Add per-field inline validation (`fieldErrors`, `onClearFieldError`, `validationAttempt`, `noValidate`, and `FormField` `error` prop) to `TransactionForm` and `FormField`, and remove em dashes from the default uncategorised option.
+
 ## 0.76.1
 
 ### Patch Changes
