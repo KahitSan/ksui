@@ -173,6 +173,13 @@ export function ResourcePage<T extends ResourceRow>(
   const createFormId = `ksui-resource-create-${createUniqueId()}`;
   const editFormId = `ksui-resource-edit-${createUniqueId()}`;
   let detailReqToken = 0;
+  let detailController: AbortController | undefined;
+
+  onCleanup(() => {
+    detailReqToken++;
+    detailController?.abort();
+    detailController = undefined;
+  });
 
   const [form, setForm] = createStore<Record<string, string>>(
     emptyFormValues(spec)
@@ -213,6 +220,9 @@ export function ResourcePage<T extends ResourceRow>(
 
   async function openDetail(id: number) {
     const token = ++detailReqToken;
+    detailController?.abort();
+    const controller = new AbortController();
+    detailController = controller;
     // Open the modal synchronously on frame 0 before fetching the record.
     setDetailId(id);
     setDetailRow(null);
@@ -221,8 +231,8 @@ export function ResourcePage<T extends ResourceRow>(
     setEditing(false);
     setError("");
     try {
-      const res = await doFetch(ep.one(id), reqInit());
-      if (token !== detailReqToken || detailId() !== id) return;
+      const res = await doFetch(ep.one(id), reqInit({ signal: controller.signal }));
+      if (token !== detailReqToken || controller.signal.aborted || detailId() !== id) return;
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { error?: unknown };
         const message =
@@ -233,13 +243,22 @@ export function ResourcePage<T extends ResourceRow>(
         return;
       }
       const row = (await res.json()) as ResourceRow;
-      if (token !== detailReqToken || detailId() !== id) return;
+      if (token !== detailReqToken || controller.signal.aborted || detailId() !== id) return;
       setDetailRow(row);
-    } catch {
-      if (token !== detailReqToken || detailId() !== id) return;
+    } catch (err) {
+      if (
+        typeof err === "object" &&
+        err !== null &&
+        "name" in err &&
+        (err as { name?: unknown }).name === "AbortError"
+      ) {
+        return;
+      }
+      if (token !== detailReqToken || controller.signal.aborted || detailId() !== id) return;
       setDetailError(spec.labels.networkError);
     } finally {
-      if (token === detailReqToken && detailId() === id) {
+      if (token === detailReqToken && !controller.signal.aborted && detailId() === id) {
+        detailController = undefined;
         setDetailLoading(false);
       }
     }
@@ -247,6 +266,8 @@ export function ResourcePage<T extends ResourceRow>(
 
   function closeDetail() {
     detailReqToken++;
+    detailController?.abort();
+    detailController = undefined;
     setDetailId(null);
     setDetailRow(null);
     setDetailLoading(false);

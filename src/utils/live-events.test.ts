@@ -1,4 +1,4 @@
-import { createRoot } from "solid-js";
+import { createRoot, createSignal } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { _resetLiveEventsForTest, useLiveResource } from "./live-events";
 
@@ -156,5 +156,31 @@ describe("useLiveEvents / useLiveResource", () => {
     expect(onReload).toHaveBeenCalledTimes(1);
 
     dispose();
+  });
+
+  it("closes and reconnects EventSource when reactive url accessor changes", () => {
+    const onReload = vi.fn();
+    const [url, setUrl] = createSignal("/api/events?ws=3");
+    let dispose!: () => void;
+
+    createRoot((d) => {
+      dispose = d;
+      useLiveResource({ resource: "clients", url, onReload });
+    });
+
+    expect(MockEventSource.instances).toHaveLength(1);
+    const first = MockEventSource.instances[0]!;
+    expect(first.url).toBe("/api/events?ws=3");
+    expect(first.closed).toBe(false);
+
+    setUrl("/api/events?ws=11");
+    expect(first.closed).toBe(true);
+    expect(MockEventSource.instances).toHaveLength(2);
+    const second = MockEventSource.instances[1]!;
+    expect(second.url).toBe("/api/events?ws=11");
+    expect(second.closed).toBe(false);
+
+    dispose();
+    expect(second.closed).toBe(true);
   });
 });

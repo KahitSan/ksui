@@ -94,7 +94,7 @@ export default function SearchableSelect(props: SearchableSelectProps): JSX.Elem
   });
 
   const emptyStateLabel = () => {
-    if (props.loading) return "Loading…";
+    if (props.loading) return "Fetching options";
     if (query()) return props.noMatchLabel ?? "No matches";
     return props.emptyLabel ?? "No options";
   };

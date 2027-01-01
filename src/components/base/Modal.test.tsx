@@ -447,5 +447,30 @@ describe("Modal", () => {
       await new Promise<void>((resolve) => queueMicrotask(resolve));
       expect(document.body.querySelector("dialog")).toBeNull();
     });
+
+    it("isolates throwing children inside DialogModal and SheetModal via local ErrorBoundary", () => {
+      const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const Boom = () => {
+        throw new Error("Modal child failed");
+      };
+
+      for (const variant of ["default", "sheet"] as const) {
+        render(() => (
+          <div>
+            <div data-testid={`outer-ok-${variant}`}>Outer alive</div>
+            <Modal variant={variant} onClose={() => {}} ariaLabel="Faulty dialog">
+              <Boom />
+            </Modal>
+          </div>
+        ));
+        expect(screen.getByTestId(`outer-ok-${variant}`)).toBeTruthy();
+        const fallback = screen.getByTestId("modal-error-fallback");
+        expect(fallback.getAttribute("role")).toBe("alert");
+        expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+        cleanup();
+      }
+      errSpy.mockRestore();
+    });
   });
 });

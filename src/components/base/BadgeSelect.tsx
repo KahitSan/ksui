@@ -32,7 +32,7 @@ export interface BadgeSelectProps {
   emptyLabel?: string;
   /** Empty-state copy when a search filters everything out. Default "No matching options". */
   emptyFilteredLabel?: string;
-  /** Copy shown while `loading`. Default "Loading…". */
+  /** Copy shown while `loading`. Default "Fetching options". */
   loadingLabel?: string;
   testId?: string;
 }
@@ -71,7 +71,7 @@ export default function BadgeSelect(props: BadgeSelectProps): JSX.Element {
   const badgeClass = () => props.badgeClass?.(props.value) ?? defaultBadge();
 
   const emptyStateMessage = () => {
-    if (props.loading) return props.loadingLabel ?? "Loading…";
+    if (props.loading) return props.loadingLabel ?? "Fetching options";
     return query() ? (props.emptyFilteredLabel ?? "No matching options") : (props.emptyLabel ?? "No options");
   };
 

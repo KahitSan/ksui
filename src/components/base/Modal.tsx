@@ -15,10 +15,11 @@
 // sheet variant uses a <div> overlay so child popovers Portaled into
 // document.body still compose above the backdrop via z-index.
 
-import { JSX, Suspense, onCleanup, onMount, splitProps } from "solid-js";
+import { ErrorBoundary, JSX, Suspense, onCleanup, onMount, splitProps } from "solid-js";
 import { Portal } from "solid-js/web";
 import { lockPullToRefresh, unlockPullToRefresh, useFocusTrap } from "../../utils/dom";
 import { injectCSS } from "../../utils/inject-css";
+import { formatLoadError } from "../../utils/load-error";
 import { ModalLayerProvider } from "../../utils/modal-layer";
 
 export type ModalSize = "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "5xl" | "7xl";
@@ -46,9 +47,9 @@ const STYLE_CSS = `
 .ksui-modal-sheet-overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;color:var(--ks-fg,#ffffff);}
 @media (min-width:640px){.ksui-modal-sheet-overlay{align-items:center;padding:1rem;}}
 .ksui-modal-sheet-backdrop{position:absolute;inset:0;background:var(--ks-overlay, rgba(0,0,0,0.7));backdrop-filter:blur(6px);}
-.ksui-modal-card{position:relative;z-index:10;width:100%;display:flex;flex-direction:column;background:var(--ksui-modal-bg,var(--ks-overlay-surface,#18181b));color:var(--ksui-modal-fg,inherit);border:1px solid var(--ksui-modal-border,var(--ks-border-strong,#3f3f46));border-radius:0.75rem;padding:1rem;box-shadow:0 25px 50px -12px rgba(0,0,0,0.6);max-height:90vh;overflow-x:hidden;overflow-y:auto;outline:none;}
+.ksui-modal-card{position:relative;z-index:10;width:100%;display:flex;flex-direction:column;background:var(--ksui-modal-bg,var(--ks-overlay-surface,#18181b));color:var(--ksui-modal-fg,inherit);border:1px solid var(--ksui-modal-border,var(--ks-border-strong,#3f3f46));border-radius:0.75rem;padding:1rem;box-shadow:var(--ksui-modal-shadow,var(--ks-shadow-lg,0 12px 32px rgba(0,0,0,0.6)));max-height:90vh;overflow-x:hidden;overflow-y:auto;outline:none;}
 .ksui-modal-card.danger{border-color:var(--ksui-modal-border-danger,rgba(239,68,68,0.3));}
-.ksui-modal-sheet-card{position:relative;z-index:10;width:100%;background:var(--ksui-modal-bg,var(--ks-overlay-surface,#18181b));color:var(--ksui-modal-fg,inherit);border:1px solid var(--ksui-modal-border,var(--ks-border-strong,#3f3f46));box-shadow:0 25px 50px -12px rgba(0,0,0,0.6);max-height:92vh;overflow:hidden;overscroll-behavior:contain;outline:none;}
+.ksui-modal-sheet-card{position:relative;z-index:10;width:100%;background:var(--ksui-modal-bg,var(--ks-overlay-surface,#18181b));color:var(--ksui-modal-fg,inherit);border:1px solid var(--ksui-modal-border,var(--ks-border-strong,#3f3f46));box-shadow:var(--ksui-modal-shadow,var(--ks-shadow-lg,0 12px 32px rgba(0,0,0,0.6)));max-height:92vh;overflow:hidden;overscroll-behavior:contain;outline:none;}
 .ksui-modal-sheet-card.danger{border-color:var(--ksui-modal-border-danger,rgba(239,68,68,0.3));}
 @media (min-width:640px){.ksui-modal-sheet-card{width:auto;border-radius:0.75rem;max-height:88vh;}}
 .ksui-modal-card.ksui-modal-card--flush,.ksui-modal-card:has(.ksui-modal-body),.ksui-modal-card:has(.ksui-modal-footer){padding:0;overflow:hidden;}
@@ -61,11 +62,17 @@ const STYLE_CSS = `
 .ksui-modal-suspense-bar--wide{width:100%;}
 .ksui-modal-suspense-bar--mid{width:78%;}
 .ksui-modal-suspense-bar--short{width:55%;}
+.ksui-modal-error{display:flex;flex-direction:column;gap:0.75rem;padding:1rem;background:var(--ksui-modal-bg,var(--ks-overlay-surface,#18181b));color:var(--ks-fg,#ffffff);}
+.ksui-modal-error-banner{display:flex;flex-direction:column;gap:0.5rem;padding:0.75rem;border-radius:0.5rem;border:1px solid var(--ks-danger-border,color-mix(in srgb,var(--ks-danger,#ef4444) 30%,transparent));background:var(--ks-danger-bg,rgba(239,68,68,0.12));color:var(--ks-danger-fg,#f87171);font-size:0.875rem;line-height:1.25rem;}
+.ksui-modal-error-actions{display:flex;justify-content:flex-end;gap:0.5rem;}
+.ksui-modal-error-retry{border:1px solid var(--ks-border-strong,#3f3f46);background:var(--ks-surface-raised,#1a1a1a);color:var(--ks-fg,#ffffff);border-radius:0.375rem;padding:0.375rem 0.75rem;font-size:0.75rem;font-weight:500;cursor:pointer;}
+.ksui-modal-error-retry:hover{background:color-mix(in srgb,var(--ks-fg,#ffffff) 8%,transparent);}
+.ksui-modal-error-retry:focus-visible{outline:2px solid var(--ks-focus-ring,#c9a961);outline-offset:1px;}
 @keyframes ksui-modal-pulse{0%,100%{opacity:1;}50%{opacity:0.45;}}
 @media (prefers-reduced-motion:reduce){.ksui-modal-suspense-bar{animation:none;}}
 `;
 
-function ModalSuspenseFallback(): JSX.Element {
+export function ModalBodySkeleton(): JSX.Element {
   return (
     <div
       class="ksui-modal-suspense"
@@ -78,6 +85,29 @@ function ModalSuspenseFallback(): JSX.Element {
       <div class="ksui-modal-suspense-bar ksui-modal-suspense-bar--wide" />
       <div class="ksui-modal-suspense-bar ksui-modal-suspense-bar--mid" />
       <div class="ksui-modal-suspense-bar ksui-modal-suspense-bar--short" />
+    </div>
+  );
+}
+
+function ModalErrorFallback(props: {
+  error: unknown;
+  reset: () => void;
+  onClose: () => void;
+}): JSX.Element {
+  const message = () => formatLoadError(props.error) || "Unable to render this dialog content.";
+  return (
+    <div class="ksui-modal-error" role="alert" data-testid="modal-error-fallback">
+      <div class="ksui-modal-error-banner">
+        <span>{message()}</span>
+      </div>
+      <div class="ksui-modal-error-actions">
+        <button type="button" class="ksui-modal-error-retry" onClick={props.onClose}>
+          Close
+        </button>
+        <button type="button" class="ksui-modal-error-retry" onClick={props.reset}>
+          Retry
+        </button>
+      </div>
     </div>
   );
 }
@@ -99,6 +129,8 @@ export interface ModalProps {
   ariaLabel?: string;
   /** Optional local Suspense fallback so suspended modal children never blank the parent page. */
   suspenseFallback?: JSX.Element;
+  /** Optional local ErrorBoundary fallback for errors thrown inside modal content. */
+  errorFallback?: (error: unknown, reset: () => void) => JSX.Element;
   children: JSX.Element;
 }
 
@@ -150,6 +182,7 @@ export function Modal(props: ModalProps): JSX.Element {
     "padding",
     "ariaLabel",
     "suspenseFallback",
+    "errorFallback",
     "children",
   ]);
   // Variant is read once at mount; call sites pick it statically.
@@ -221,6 +254,33 @@ function isModalDialog(el: HTMLDialogElement): boolean {
   } catch {
     return true;
   }
+}
+
+function ModalContentBoundary(props: {
+  suspenseFallback?: JSX.Element;
+  errorFallback?: (error: unknown, reset: () => void) => JSX.Element;
+  onClose: () => void;
+  children: JSX.Element;
+}): JSX.Element {
+  return (
+    <ErrorBoundary
+      fallback={(err, reset) =>
+        props.errorFallback ? (
+          props.errorFallback(err, reset)
+        ) : (
+          <ModalErrorFallback error={err} reset={reset} onClose={props.onClose} />
+        )
+      }
+    >
+      <Suspense
+        fallback={
+          props.suspenseFallback !== undefined ? props.suspenseFallback : <ModalBodySkeleton />
+        }
+      >
+        {props.children}
+      </Suspense>
+    </ErrorBoundary>
+  );
 }
 
 function DialogModal(local: LocalProps): JSX.Element {
@@ -299,15 +359,13 @@ function DialogModal(local: LocalProps): JSX.Element {
               time — dialogEl is still undefined here (ref hasn't fired yet), but
               every popover reads this accessor lazily, well after mount. */}
           <ModalLayerProvider value={() => dialogEl ?? null}>
-            <Suspense
-              fallback={
-                local.suspenseFallback !== undefined
-                  ? local.suspenseFallback
-                  : <ModalSuspenseFallback />
-              }
+            <ModalContentBoundary
+              suspenseFallback={local.suspenseFallback}
+              errorFallback={local.errorFallback}
+              onClose={local.onClose}
             >
               {local.children}
-            </Suspense>
+            </ModalContentBoundary>
           </ModalLayerProvider>
         </div>
       </dialog>
@@ -382,15 +440,13 @@ function SheetModal(local: LocalProps, size?: ModalSize): JSX.Element {
           class={`ksui-modal-sheet-card${local.tone === "danger" ? " danger" : ""}`}
           style={{ "max-width": SIZE_MAX_WIDTH[size ?? "3xl"] }}
         >
-          <Suspense
-            fallback={
-              local.suspenseFallback !== undefined
-                ? local.suspenseFallback
-                : <ModalSuspenseFallback />
-            }
+          <ModalContentBoundary
+            suspenseFallback={local.suspenseFallback}
+            errorFallback={local.errorFallback}
+            onClose={local.onClose}
           >
             {local.children}
-          </Suspense>
+          </ModalContentBoundary>
         </div>
       </div>
     </Portal>

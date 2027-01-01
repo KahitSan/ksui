@@ -170,3 +170,91 @@ describe("DataTable mobile controls wrapping", () => {
     expect(style).toMatch(/@media \(min-width:640px\)\{\.ksui-datatable-search-wrap\{flex:0 0 auto;\}/);
   });
 });
+
+describe("DataTable (server-side race & error resilience)", () => {
+  function deferred<T>() {
+    let resolve!: (v: T) => void;
+    let reject!: (e: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  }
+
+  it("discards stale out-of-order paginated responses", async () => {
+    const page1 = deferred<{ data: Row[]; total: number }>();
+    const page2 = deferred<{ data: Row[]; total: number }>();
+    const fetchFn = vi.fn((params: { page: number }) =>
+      params.page === 1 ? page1.promise : page2.promise,
+    );
+
+    render(() => (
+      <DataTable
+        columns={COLUMNS}
+        fetchFn={fetchFn}
+        paging={true}
+        pageLength={1}
+      />
+    ));
+
+    // Resolve page 1 first so pagination controls appear, then race page 2 against page 1.
+    page1.resolve({ data: [{ id: 1, name: "Initial", amount: 10 }], total: 2 });
+    await screen.findByText("Initial");
+
+    const slowPage2 = deferred<{ data: Row[]; total: number }>();
+    const fastPage1 = deferred<{ data: Row[]; total: number }>();
+    let call = 0;
+    fetchFn.mockImplementation(() => (++call === 1 ? slowPage2.promise : fastPage1.promise));
+
+    await fireEvent.click(screen.getByLabelText("Next page"));
+    await fireEvent.click(screen.getByLabelText("Previous page"));
+
+    fastPage1.resolve({ data: [{ id: 1, name: "FreshPage1", amount: 11 }], total: 2 });
+    await screen.findByText("FreshPage1");
+
+    slowPage2.resolve({ data: [{ id: 2, name: "StalePage2", amount: 22 }], total: 2 });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(screen.getByText("FreshPage1")).toBeTruthy();
+    expect(screen.queryByText("StalePage2")).toBeNull();
+  });
+
+  it("preserves loaded rows and shows a non-blocking retry banner on paginated HTTP 500", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    let shouldFail = false;
+    const fetchFn = vi.fn(async () => {
+      if (shouldFail) throw new Error("HTTP 500: server error");
+      return { data: [{ id: 1, name: "LoadedRow", amount: 100 }], total: 2 };
+    });
+
+    render(() => (
+      <DataTable
+        columns={COLUMNS}
+        fetchFn={fetchFn}
+        paging={true}
+        pageLength={1}
+      />
+    ));
+
+    await screen.findByText("LoadedRow");
+
+    shouldFail = true;
+    await fireEvent.click(screen.getByLabelText("Next page"));
+
+    const banner = await screen.findByTestId("datatable-error-banner");
+    expect(banner.getAttribute("role")).toBe("alert");
+    // Previously loaded row must remain visible.
+    expect(screen.getByText("LoadedRow")).toBeTruthy();
+
+    // Retry recovers and clears the banner.
+    shouldFail = false;
+    await fireEvent.click(screen.getByTestId("datatable-retry-btn"));
+    await vi.waitFor(() => {
+      expect(screen.queryByTestId("datatable-error-banner")).toBeNull();
+    });
+    expect(screen.getByText("LoadedRow")).toBeTruthy();
+    errSpy.mockRestore();
+  });
+});
