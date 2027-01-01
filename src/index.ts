@@ -48,7 +48,7 @@ export type { ExistingAttachment } from "./components/base/ExistingAttachmentTil
 // Plugin consolidation: widgets that were duplicated across plugins
 // (form fields, detail rows, tooltips, progress/legend display, image cropping)
 // promoted into the single canonical package.
-export { default as FormField } from "./components/base/FormField";
+export { default as FormField, type FormFieldProps } from "./components/base/FormField";
 export { default as DetailRow } from "./components/base/DetailRow";
 export { default as Tooltip } from "./components/base/Tooltip";
 export { default as ImageCropper } from "./components/base/ImageCropper";
@@ -235,6 +235,7 @@ export type { AccountRadioPickerProps } from "./components/composite/AccountRadi
 export { default as TransactionForm } from "./components/composite/TransactionForm";
 export type {
   TransactionFormProps,
+  TransactionFormField,
   TransactionAccount,
   TransactionOrgMember,
   TransactionShareableRole,
