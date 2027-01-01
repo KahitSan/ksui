@@ -24,6 +24,16 @@ import SegmentedFilter from "../src/components/base/SegmentedFilter";
 import { confirm } from "../src/utils/confirm";
 import Store from "../src/icons/store";
 import List from "../src/icons/list";
+import CircularCheckbox from "../src/components/base/CircularCheckbox";
+import EmptyState from "../src/components/base/EmptyState";
+import { Select, FilterSelect } from "../src/components/base/Select";
+import IconStepper from "../src/components/base/IconStepper";
+import ScrollableTabs from "../src/components/base/ScrollableTabs";
+import ConfirmModal from "../src/components/composite/ConfirmModal";
+import { syncRowClass } from "../src/utils/sync-row";
+import Calendar from "../src/icons/calendar";
+import Clock from "../src/icons/clock";
+import CheckBold from "../src/icons/check-bold";
 import CalendarDays from "../src/icons/calendar-days";
 
 // Minimal test page that renders ksui components for Playwright e2e.
@@ -433,6 +443,146 @@ function SheetStackSection() {
   );
 }
 
+function BasePrimitivesSection() {
+  const [ccb, setCcb] = createSignal<boolean | "indeterminate">("indeterminate");
+  const [sel, setSel] = createSignal("alpha");
+  const [filterSel, setFilterSel] = createSignal("active");
+  const [confirmOpen, setConfirmOpen] = createSignal(false);
+  const [tab, setTab] = createSignal("overview");
+
+  return (
+    <section
+      data-testid="base-primitives-section"
+      style={{
+        display: "flex",
+        "flex-direction": "column",
+        gap: "1.5rem",
+        padding: "1.25rem",
+        background: "var(--ks-bg, #0a0a0a)",
+        color: "var(--ks-fg, #ffffff)",
+        "border-radius": "0.75rem",
+      }}
+    >
+      <h2 style={{ margin: 0, "font-size": "1.125rem" }}>Base Primitives</h2>
+
+      <div data-testid="showcase-checkboxes" style={{ display: "flex", gap: "1rem", "flex-wrap": "wrap", "align-items": "center" }}>
+        <CircularCheckbox checked={false} onChange={() => {}} label="Unchecked" />
+        <CircularCheckbox checked={true} onChange={() => {}} label="Checked" />
+        <CircularCheckbox checked={ccb()} onChange={setCcb} label="Indeterminate" ariaLabel="Mixed state" />
+      </div>
+
+      <div data-testid="showcase-selects" style={{ display: "flex", gap: "0.75rem", "flex-wrap": "wrap", "align-items": "center" }}>
+        <Select
+          value={sel()}
+          onChange={setSel}
+          ariaLabel="Choose option"
+          testId="e2e-select"
+          options={[
+            { value: "alpha", label: "Alpha" },
+            { value: "beta", label: "Beta", description: "Secondary label" },
+            { value: "gamma", label: "Gamma" },
+          ]}
+        />
+        <FilterSelect
+          value={filterSel()}
+          onChange={setFilterSel}
+          ariaLabel="Filter status"
+          dimBackdrop
+          testId="e2e-filter-select"
+          options={[
+            { value: "active", label: "Active" },
+            { value: "paused", label: "Paused" },
+            { value: "archived", label: "Archived" },
+          ]}
+        />
+        <button type="button" data-testid="e2e-confirm-open" onClick={() => setConfirmOpen(true)}>
+          Open ConfirmModal
+        </button>
+      </div>
+
+      <ConfirmModal
+        open={confirmOpen()}
+        tone="danger"
+        title="Delete record?"
+        description="This action permanently removes the selected record and cannot be undone."
+        confirmLabel="Delete"
+        onClose={() => setConfirmOpen(false)}
+        onConfirm={() => setConfirmOpen(false)}
+      />
+
+      <div data-testid="showcase-stepper" style={{ background: "var(--ks-overlay-surface, #18181b)", padding: "0.75rem 1rem", "border-radius": "0.5rem", border: "1px solid var(--ks-border, rgba(39,39,42,0.5))" }}>
+        <IconStepper
+          ariaLabel="Order progress"
+          checkWhenCompleted
+          steps={[
+            { id: "created", label: "Created", detail: "Jan 1", state: "completed", icon: Calendar },
+            { id: "queued", label: "Scheduled", detail: "Jan 3", state: "completed", icon: CalendarDays },
+            { id: "review", label: "In Review", detail: "Pending", state: "active", icon: Clock },
+            { id: "done", label: "Complete", detail: "Waiting", state: "upcoming", icon: CheckBold },
+          ]}
+        />
+      </div>
+
+      <div data-testid="showcase-tabs" style={{ "max-width": "100%" }}>
+        <ScrollableTabs
+          ariaLabel="Section tabs"
+          activeKey={tab()}
+          onChange={setTab}
+          testId="e2e-scrollable-tabs"
+          tabs={[
+            { key: "overview", label: "Overview" },
+            { key: "activity", label: "Activity", count: 4, badgeTone: "danger" },
+            { key: "members", label: "Members", count: 12 },
+            { key: "settings", label: "Settings" },
+            { key: "security", label: "Security" },
+            { key: "integrations", label: "Integrations" },
+            { key: "webhooks", label: "Webhooks" },
+          ]}
+        />
+      </div>
+
+      <div data-testid="showcase-sync-rows" style={{ display: "flex", "flex-direction": "column", border: "1px solid var(--ks-border, rgba(39,39,42,0.5))", "border-radius": "0.5rem", overflow: "hidden" }}>
+        {(["pending", "syncing", "failed", "conflict", "synced"] as const).map((state) => (
+          <div
+            class={syncRowClass(state)}
+            data-sync-state={state}
+            style={{
+              display: "flex",
+              "justify-content": "space-between",
+              padding: "0.625rem 0.875rem",
+              "font-size": "0.8125rem",
+              "border-top": "1px solid var(--ks-border-subtle, rgba(39,39,42,0.25))",
+            }}
+          >
+            <span>Row state: {state}</span>
+            <span style={{ opacity: 0.75 }}>{state === "synced" ? "Cloud synced" : state}</span>
+          </div>
+        ))}
+      </div>
+
+      <div data-testid="showcase-empty" style={{ background: "var(--ks-overlay-surface, #18181b)", "border-radius": "0.5rem", border: "1px solid var(--ks-border, rgba(39,39,42,0.5))" }}>
+        <EmptyState
+          title="No items yet"
+          description="Create your first item to see it listed here."
+        />
+      </div>
+
+      <div data-testid="showcase-datatable-empty">
+        <DataTable
+          data={[]}
+          columns={COLUMNS}
+          searching
+          paging
+          pageLength={5}
+          lengthMenu={[5, 10, 25]}
+          emptyTitle="No matching rows"
+          emptyDescription="Try adjusting your search or filters."
+        />
+      </div>
+    </section>
+  );
+}
+
 function App() {
   return (
     <>
@@ -451,6 +601,7 @@ function App() {
       <ModalHeaderSection />
       <InModalDatePickerSection />
       <SheetStackSection />
+      <BasePrimitivesSection />
     </>
   );
 }

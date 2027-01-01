@@ -25,6 +25,7 @@ import {
   type FlowNode,
   type FlowState,
 } from "../../utils/flow";
+import CircularCheckbox from "../base/CircularCheckbox";
 import { injectCSS } from "../../utils/inject-css";
 
 const STYLE_ID = "ksui-flow-runner-style";
@@ -197,11 +198,12 @@ function renderForm(
                 </select>
               </Match>
               <Match when={f.type === "toggle"}>
-                <input
+                <CircularCheckbox
                   id={`ksui-fr-${f.key}`}
-                  type="checkbox"
+                  checked={Boolean(values[f.key])}
+                  ariaLabel={f.label}
                   data-testid={tid(`field-${f.key}`)}
-                  onChange={(e) => setField(f.key, e.currentTarget.checked)}
+                  onChange={(next) => setField(f.key, next)}
                 />
               </Match>
             </Switch>

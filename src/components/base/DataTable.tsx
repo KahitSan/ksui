@@ -48,6 +48,8 @@ import ChevronDown from "../../icons/chevron-down";
 import ChevronUp from "../../icons/chevron-up";
 import ChevronsUpDown from "../../icons/chevrons-up-down";
 import DatePicker from "./DatePicker";
+import EmptyState from "./EmptyState";
+import Select from "./Select";
 import { injectCSS } from "../../utils/inject-css";
 
 // ---------------------------------------------------------------------------
@@ -111,7 +113,7 @@ const DATATABLE_CSS = `
 .ksui-datatable-filter-toggle{display:inline-flex;cursor:pointer;align-items:center;gap:0.5rem;border-radius:0.5rem;border:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));background:var(--ksui-dt-control-bg,var(--ks-input-bg,#18181b));padding:0.5rem 0.75rem;font-size:0.75rem;line-height:1rem;color:var(--ksui-dt-text,var(--ks-fg-muted,#a1a1aa));transition:color 0.15s ease;}
 .ksui-datatable-filter-toggle:hover{color:var(--ksui-dt-fg-strong,var(--ks-fg,#ffffff));}
 .ksui-datatable-filter-backdrop{position:fixed;inset:0;z-index:59;background:var(--ks-overlay,rgba(0,0,0,0.7));backdrop-filter:blur(2px);}
-.ksui-datatable-filter-menu{position:fixed;z-index:60;overflow-y:auto;border-radius:0.5rem;border:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));background:var(--ksui-dt-control-bg,var(--ks-input-bg,#18181b));padding:0.75rem;box-shadow:0 20px 25px -5px rgba(0,0,0,0.4),0 8px 10px -6px rgba(0,0,0,0.4);}
+.ksui-datatable-filter-menu{position:fixed;z-index:60;overflow-y:auto;border-radius:0.5rem;border:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));background:var(--ksui-dt-control-bg,var(--ks-input-bg,#18181b));padding:0.75rem;box-shadow:var(--ks-shadow-lg,0 12px 32px rgba(0,0,0,0.6));}
 .ksui-datatable-filters-open{display:block;flex:1 1 0%;min-width:0;}
 .ksui-datatable-select{border-radius:0.375rem;border:1px solid var(--ksui-dt-border,var(--ks-border,rgba(39,39,42,0.5)));background:var(--ksui-dt-control-bg,var(--ks-input-bg,#18181b));padding:0.5rem;font-size:0.75rem;line-height:1rem;color:var(--ksui-dt-text,var(--ks-fg-muted,#a1a1aa));}
 .ksui-datatable-search-wrap{position:relative;flex:1 1 10rem;min-width:0;}
@@ -266,6 +268,18 @@ export interface DataTableProps<T extends DataTableRow> {
 
   /** Replaces emptyMessage with custom content, e.g. a filtered empty state with an action */
   emptyContent?: () => JSX.Element;
+
+  /** Headline for the default EmptyState when there are no rows. */
+  emptyTitle?: string;
+
+  /** Helper text for the default EmptyState when there are no rows. */
+  emptyDescription?: string;
+
+  /** Custom SVG illustration renderer for the default EmptyState. */
+  emptyIllustration?: () => JSX.Element;
+
+  /** Optional action renderer (e.g. a Button) for the default EmptyState. */
+  emptyAction?: () => JSX.Element;
 
   /** Content rendered inside the card above the header bar (e.g. filter buttons) */
   filters?: JSX.Element;
@@ -796,21 +810,26 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
               />
             </Show>
             <Show when={paging() && lengthMenu().length > 1}>
-              <select
-                value={itemsPerPage()}
-                onChange={(e) => handlePageSize(Number(e.currentTarget.value))}
-                class="ksui-datatable-select"
-              >
-                <For each={lengthMenu()}>
-                  {(size) => <option value={size}>{size} per page</option>}
-                </For>
-              </select>
+              <Select
+                size="sm"
+                ariaLabel="Rows per page"
+                value={String(itemsPerPage())}
+                options={lengthMenu().map((size) => ({
+                  value: String(size),
+                  label: `${size} per page`,
+                }))}
+                onChange={(val) => handlePageSize(Number(val))}
+                minWidth={132}
+                triggerClass="ksui-datatable-select"
+                testId="datatable-page-size"
+              />
             </Show>
             <Show when={searching()}>
               <div class="ksui-datatable-search-wrap">
                 <Search size={16} class="ksui-datatable-search-icon" />
                 <input
                   type="text"
+                  aria-label={props.searchPlaceholder || "Search table"}
                   placeholder={props.searchPlaceholder || "Search..."}
                   value={searchTerm()}
                   onInput={(e) => handleSearch(e.currentTarget.value)}
@@ -834,6 +853,15 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
                 {(col) => (
                   <th
                     class={`ksui-datatable-th ${isSortable(col) ? "ksui-datatable-th-sortable" : ""} ${col.className || ""}`}
+                    aria-sort={
+                      isSortable(col)
+                        ? sortBy() === col.data
+                          ? sortDir() === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                        : undefined
+                    }
                     onClick={() => isSortable(col) && col.data && handleSort(col.data)}
                   >
                     <span class="ksui-datatable-th-inner">
@@ -920,9 +948,29 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
       {/* Empty state — outside the horizontally scrolling table so it stays centered on narrow viewports */}
       <Show when={initialized() && !loading() && paginatedData().length === 0}>
         <div class="ksui-datatable-empty">
-          {searchTerm()
-            ? props.noResultsMessage || "No results found."
-            : props.emptyContent?.() ?? (props.emptyMessage || "No data available.")}
+          <Show
+            when={searchTerm()}
+            fallback={
+              props.emptyContent ? (
+                props.emptyContent()
+              ) : (
+                <EmptyState
+                  compact
+                  title={props.emptyTitle ?? props.emptyMessage ?? "No data available."}
+                  description={props.emptyDescription}
+                  illustration={props.emptyIllustration}
+                  action={props.emptyAction}
+                />
+              )
+            }
+          >
+            <EmptyState
+              compact
+              title={props.noResultsMessage ?? "No results found."}
+              description={props.emptyDescription}
+              illustration={props.emptyIllustration}
+            />
+          </Show>
         </div>
       </Show>
 
@@ -958,6 +1006,8 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
 
           <div class="ksui-datatable-pager">
             <button
+              type="button"
+              aria-label="Previous page"
               disabled={currentPage() <= 1}
               onClick={() => handlePageChange(currentPage() - 1)}
               class="ksui-datatable-pager-arrow"
@@ -971,6 +1021,9 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
                   fallback={<span class="ksui-datatable-pager-ellipsis">...</span>}
                 >
                   <button
+                    type="button"
+                    aria-label={`Page ${p}`}
+                    aria-current={currentPage() === p ? "page" : undefined}
                     class={`ksui-datatable-pager-num ${currentPage() === p ? "ksui-datatable-pager-num-active" : ""}`}
                     onClick={() => handlePageChange(p as number)}
                   >
@@ -980,6 +1033,8 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
               )}
             </For>
             <button
+              type="button"
+              aria-label="Next page"
               disabled={currentPage() >= totalPages()}
               onClick={() => handlePageChange(currentPage() + 1)}
               class="ksui-datatable-pager-arrow"

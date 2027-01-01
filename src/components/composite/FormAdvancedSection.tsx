@@ -4,6 +4,7 @@
 
 import { For, Show, createEffect, createSignal, untrack } from "solid-js";
 import Lock from "../../icons/lock";
+import CircularCheckbox from "../base/CircularCheckbox";
 import SegmentedFilter from "../base/SegmentedFilter";
 import Tooltip from "../base/Tooltip";
 import { formatPHP } from "../../utils/formatPHP";
@@ -221,15 +222,15 @@ export default function FormAdvancedSection(props: FormAdvancedSectionProps) {
         <Show when={isExpenseLike()}>
           <div class="mt-3 border-t border-[color-mix(in_srgb,var(--ks-border-strong,#3f3f46)_50%,transparent)] pt-3">
             <div class="flex items-center gap-2">
-              <label class="flex cursor-pointer select-none items-center gap-2 text-xs text-[var(--ks-fg-muted,#a1a1aa)]">
-                <input
-                  type="checkbox"
-                  checked={props.hasEwt}
-                  onChange={(e) => props.setHasEwt(e.currentTarget.checked)}
-                  class="h-4 w-4 cursor-pointer accent-[var(--ks-primary,#c9a961)]"
-                />
-                <span>Has Expanded Withholding Tax</span>
-              </label>
+              <CircularCheckbox
+                checked={props.hasEwt}
+                onChange={(next) => props.setHasEwt(next)}
+                label={
+                  <span class="text-xs text-[var(--ks-fg-muted,#a1a1aa)]">
+                    Has Expanded Withholding Tax
+                  </span>
+                }
+              />
               <InfoTip
                 label="Expanded Withholding Tax help"
                 content="EWT is computed on the base amount before VAT and deducted from the cash or cheque paid out."
@@ -460,49 +461,24 @@ export default function FormAdvancedSection(props: FormAdvancedSectionProps) {
                   const checked = () =>
                     props.sharedWith.includes(m.user_id) || !!coveringRole();
                   return (
-                    <label
+                    <div
                       class="flex min-h-[40px] items-center gap-3 rounded-lg px-2 py-2 text-sm transition-colors"
                       classList={{
-                        "cursor-pointer text-[var(--ks-fg-muted,#a1a1aa)] hover:bg-[color-mix(in_srgb,var(--ks-surface-raised,#1a1a1a)_30%,transparent)] active:bg-[color-mix(in_srgb,var(--ks-surface-raised,#1a1a1a)_50%,transparent)]":
+                        "text-[var(--ks-fg-muted,#a1a1aa)] hover:bg-[color-mix(in_srgb,var(--ks-surface-raised,#1a1a1a)_30%,transparent)] active:bg-[color-mix(in_srgb,var(--ks-surface-raised,#1a1a1a)_50%,transparent)]":
                           !coveringRole(),
-                        "cursor-not-allowed bg-[color-mix(in_srgb,var(--ks-overlay-surface,#18181b)_40%,transparent)] text-[var(--ks-fg-subtle,#71717a)]":
+                        "bg-[color-mix(in_srgb,var(--ks-overlay-surface,#18181b)_40%,transparent)] text-[var(--ks-fg-subtle,#71717a)]":
                           !!coveringRole(),
                       }}
                     >
-                      <div
-                        class="flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 transition-colors"
-                        classList={{
-                          "border-[var(--ks-primary,#c9a961)] bg-[var(--ks-primary,#c9a961)]":
-                            checked() && !coveringRole(),
-                          "border-[color-mix(in_srgb,var(--ks-primary,#c9a961)_40%,transparent)] bg-[color-mix(in_srgb,var(--ks-primary,#c9a961)_40%,transparent)]":
-                            checked() && !!coveringRole(),
-                          "border-[var(--ks-border-strong,#3f3f46)] bg-transparent":
-                            !checked(),
-                        }}
-                      >
-                        <Show when={checked()}>
-                          <svg
-                            class="h-3 w-3 text-[var(--ks-fg-on-primary,#0a0a0a)]"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
-                            stroke-width="3"
-                          >
-                            <path
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
-                              d="M5 13l4 4L19 7"
-                            />
-                          </svg>
-                        </Show>
-                      </div>
-                      <input
-                        type="checkbox"
+                      <CircularCheckbox
                         checked={checked()}
                         disabled={!!coveringRole()}
-                        onChange={(e) => {
+                        ariaLabel={m.name}
+                        class="flex-1"
+                        label={<span>{m.name}</span>}
+                        onChange={(next) => {
                           if (coveringRole()) return;
-                          if (e.target.checked) {
+                          if (next) {
                             props.setSharedWith([
                               ...props.sharedWith,
                               m.user_id,
@@ -513,9 +489,7 @@ export default function FormAdvancedSection(props: FormAdvancedSectionProps) {
                             );
                           }
                         }}
-                        class="sr-only"
                       />
-                      <span class="flex-1">{m.name}</span>
                       <Show
                         when={coveringRole()}
                         fallback={
@@ -528,7 +502,7 @@ export default function FormAdvancedSection(props: FormAdvancedSectionProps) {
                           via All {coveringRole()!.label}s
                         </span>
                       </Show>
-                    </label>
+                    </div>
                   );
                 }}
               </For>
