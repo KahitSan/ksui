@@ -1,67 +1,83 @@
-// Promoted into the SDK.
-//
-// Session-scoped index of financial accounts keyed by id. The list rows, the
-// detail payments list, etc. surface accounts by name only (server denormalises
-// source/destination names and drops icon/color/logo_path). This index lets any
-// render site resolve an id → AvatarAccount synchronously so AccountAvatar can
-// show the right glyph/logo.
-//
-// The monolith mounts a Provider in the app shell and shares one resource via
-// context. The plugin remote has no such provider, so this version owns a
-// module-level resource created on first use and re-keyed on the active org id
-// (read from ksui's opt-in integration registry, getActiveWorkspaceId(); a host
-// wires it via configureActiveWorkspace, and it degrades to null — empty index —
-// when unconfigured). Because ksui ships as source compiled into each plugin's
-// IIFE, the module-level singleton stays per-plugin.
-// Degrades gracefully: when the financial-accounts plugin isn't deployed the
-// fetch 404s/fails and the index stays empty, so resolveAccount() then falls back
-// to the type-default glyph.
-
-import { createResource, type Resource } from "solid-js";
+import { createResource, createRoot, type Resource } from "solid-js";
 import { getActiveWorkspaceId } from "./integration";
 import type { AvatarAccount } from "../components/base/AccountAvatar";
 
-interface IndexShape {
+export interface IndexShape {
   byId: Map<number | string, AvatarAccount>;
-  // Display names keyed by id. The server denormalises source/destination
-  // names on most reads but the payment-leg history only carries
-  // financial_account_id, so callers resolve the name from here instead of
-  // showing the bare "Account #N" placeholder.
   nameById: Map<number | string, string>;
 }
+
+interface RawAccountRow extends AvatarAccount {
+  hasLogo?: boolean;
+}
+
+function resolveHasLogo(a: RawAccountRow): boolean {
+  if (typeof a.hasLogo === "boolean") return a.hasLogo;
+  return typeof a.s3_link === "string" && a.s3_link.trim() !== "";
+}
+
+async function fetchStatusBucket(
+  status: "active" | "archived",
+): Promise<{ rows: RawAccountRow[]; ok: boolean }> {
+  try {
+    const r = await fetch(`/api/financial-accounts?status=${status}&limit=200`, {
+      credentials: "include",
+    });
+    if (!r.ok) return { rows: [], ok: false };
+    const body = await r.json();
+    return { rows: Array.isArray(body?.data) ? (body.data as RawAccountRow[]) : [], ok: true };
+  } catch {
+    return { rows: [], ok: false };
+  }
+}
+
+let lastWsId: number | string | null = null;
+let lastAttemptFailed = false;
+let fetchSeq = 0;
+let sharedResource: Resource<IndexShape> | undefined;
+let sharedRefetch: (() => unknown) | undefined;
+let disposeSharedRoot: (() => void) | undefined;
 
 async function fetchAccountsIndex(wsId: number | string | null): Promise<IndexShape> {
   const byId = new Map<number | string, AvatarAccount>();
   const nameById = new Map<number | string, string>();
-  if (wsId == null) return { byId, nameById };
+  const seq = ++fetchSeq;
+  lastWsId = wsId;
+  if (wsId == null) {
+    lastAttemptFailed = false;
+    return { byId, nameById };
+  }
 
   const [activeResult, archivedResult] = await Promise.all([
-    fetch("/api/financial-accounts?status=active&limit=500", { credentials: "include" })
-      .then(async (r) => (r.ok ? ((await r.json()).data ?? []) : []))
-      .catch(() => []) as Promise<Array<AvatarAccount>>,
-    fetch("/api/financial-accounts?status=archived&limit=500", { credentials: "include" })
-      .then(async (r) => (r.ok ? ((await r.json()).data ?? []) : []))
-      .catch(() => []) as Promise<Array<AvatarAccount>>,
+    fetchStatusBucket("active"),
+    fetchStatusBucket("archived"),
   ]);
+  if (seq === fetchSeq) {
+    lastAttemptFailed = !activeResult.ok || !archivedResult.ok;
+  }
 
-  for (const a of activeResult) {
+  for (const a of activeResult.rows) {
     byId.set(a.id, {
       id: a.id,
       type: a.type,
+      name: a.name,
       icon: a.icon ?? null,
       color: a.color ?? null,
       s3_link: a.s3_link ?? null,
+      hasLogo: resolveHasLogo(a),
     });
     if (a.name) nameById.set(a.id, a.name);
   }
-  for (const a of archivedResult) {
+  for (const a of archivedResult.rows) {
     if (!byId.has(a.id)) {
       byId.set(a.id, {
         id: a.id,
         type: a.type,
+        name: a.name,
         icon: a.icon ?? null,
         color: a.color ?? null,
         s3_link: a.s3_link ?? null,
+        hasLogo: resolveHasLogo(a),
       });
     }
     if (a.name && !nameById.has(a.id)) nameById.set(a.id, a.name);
@@ -69,21 +85,45 @@ async function fetchAccountsIndex(wsId: number | string | null): Promise<IndexSh
   return { byId, nameById };
 }
 
-// Module-level singletons so a page with N rows fires one fetch per org, not
-// 2*N. Created on first useAccountsIndex() call.
-let sharedResource: Resource<IndexShape> | undefined;
-
+// Created inside createRoot so unmounting the first caller never disposes the
+// shared resource. Also retries when a prior fetch failed or workspace changed
+// before a reactive signal update fired.
 export function useAccountsIndex(): Resource<IndexShape> {
   if (!sharedResource) {
-    const [data] = createResource(() => getActiveWorkspaceId(), fetchAccountsIndex);
-    sharedResource = data;
+    createRoot((dispose) => {
+      disposeSharedRoot = dispose;
+      const [data, { refetch }] = createResource(
+        () => getActiveWorkspaceId(),
+        fetchAccountsIndex,
+      );
+      sharedResource = data;
+      sharedRefetch = refetch;
+    });
+  } else {
+    const currentWsId = getActiveWorkspaceId();
+    if (
+      sharedRefetch &&
+      !sharedResource.loading &&
+      (currentWsId !== lastWsId || (currentWsId != null && lastAttemptFailed))
+    ) {
+      sharedRefetch();
+    }
   }
-  return sharedResource;
+  return sharedResource!;
 }
 
-// Build an AvatarAccount for the given id, falling back to a generic
-// placeholder when the id is missing from the index (deleted/archived edge
-// case, or the index hasn't loaded yet). Always returns something renderable.
+/** Reset the module-level accounts index cache (intended for tests). */
+export function resetAccountsIndex(): void {
+  if (disposeSharedRoot) {
+    disposeSharedRoot();
+    disposeSharedRoot = undefined;
+  }
+  sharedResource = undefined;
+  sharedRefetch = undefined;
+  lastWsId = null;
+  lastAttemptFailed = false;
+}
+
 export function resolveAccount(
   index: IndexShape | undefined,
   id: number | string | null | undefined,
@@ -91,12 +131,9 @@ export function resolveAccount(
   if (id == null) return null;
   const hit = index?.byId.get(id);
   if (hit) return hit;
-  return { id, type: "external", icon: null, color: null, s3_link: null };
+  return { id, type: "external", icon: null, color: null, s3_link: null, hasLogo: false };
 }
 
-// Resolve an account id → its display name. Returns null when the id is
-// missing or the index hasn't loaded yet, so callers can fall back to a
-// server-supplied name or the bare "Account #N" placeholder.
 export function resolveAccountName(
   index: IndexShape | undefined,
   id: number | string | null | undefined,

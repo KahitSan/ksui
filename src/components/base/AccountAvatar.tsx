@@ -19,10 +19,10 @@
 // with the `variant` prop. Both paths render their image through the same
 // <img> so chip sizing is identical regardless of source.
 
-import { Show } from "solid-js";
+import { createEffect, createSignal, on, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { getAccountIcon } from "../../utils/account-icons";
-import { buildLogoSrc } from "../../utils/account-logo-url";
+import { buildAccountLogoSrc, buildLogoSrc } from "../../utils/account-logo-url";
 
 // Shared 16-color palette and initials algorithm. Keep in lockstep with
 // the original ~/lib/avatar.ts so the host runtime and the plugin fleet
@@ -74,6 +74,8 @@ export function buildInitialsSvg(name: string): string {
 export interface AvatarAccount {
   id: number | string;
   s3_link?: string | null;
+  /** True when the account has an uploaded private logo served by /logo/raw. */
+  hasLogo?: boolean;
   icon?: string | null;
   color?: string | null;
   type: string;
@@ -106,10 +108,21 @@ export default function AccountAvatar(props: AccountAvatarProps) {
     props.variant === "user" ||
     (props.variant == null && props.account.type === "user");
 
-  // USER source: profile photo, else the initial-on-color circle.
+  const [logoFailed, setLogoFailed] = createSignal(false);
+  const accountLogoSrc = () => buildAccountLogoSrc(props.account);
+  createEffect(
+    on(
+      () => [props.account.id, props.account.hasLogo, props.account.s3_link],
+      () => setLogoFailed(false),
+    ),
+  );
+
+  // USER source: profile photo (validated URL), else the initial-on-color circle.
   const userImgSrc = () => {
-    if (props.account.s3_link) return buildLogoSrc(props.account.s3_link);
-    if (props.account.image) return props.account.image;
+    const safeImage = buildLogoSrc(props.account.image);
+    if (safeImage) return safeImage;
+    const safeLink = buildLogoSrc(props.account.s3_link);
+    if (safeLink) return safeLink;
     if (props.account.name) return buildInitialsSvg(props.account.name);
     return null;
   };
@@ -136,13 +149,14 @@ export default function AccountAvatar(props: AccountAvatarProps) {
       <Show
         when={isUser()}
         fallback={
-          // ACCOUNT: uploaded logo (rounded square), else the chosen icon
-          // glyph. No initials, since a financial account is not a person.
-          <Show when={props.account.s3_link} fallback={iconGlyph()}>
+          // ACCOUNT: uploaded logo streamed via /logo/raw (rounded square),
+          // else the chosen icon glyph. No initials for financial accounts.
+          <Show when={accountLogoSrc() && !logoFailed()} fallback={iconGlyph()}>
             <img
-              src={buildLogoSrc(props.account.s3_link)}
+              src={accountLogoSrc()}
               alt={props.alt ?? ""}
               class="w-full h-full rounded-md object-cover"
+              onError={() => setLogoFailed(true)}
             />
           </Show>
         }
