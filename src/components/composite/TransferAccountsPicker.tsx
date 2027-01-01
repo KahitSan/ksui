@@ -38,6 +38,7 @@ interface AccountTileProps {
   clipClass: string;
   invalid?: boolean;
   describedBy?: string;
+  tileRef?: (el: HTMLElement | undefined) => void;
 }
 
 function AccountTile(p: AccountTileProps): JSX.Element {
@@ -45,6 +46,7 @@ function AccountTile(p: AccountTileProps): JSX.Element {
   const isFrom = () => p.role === "from";
   return (
     <button
+      ref={(el) => p.tileRef?.(el)}
       type="button"
       data-testid={p.tileTestId}
       aria-invalid={p.invalid ? "true" : undefined}
@@ -174,6 +176,7 @@ export default function TransferAccountsPicker(
           clipClass="ks-hud-clip-top-right-bottom-left"
           invalid={!!props.sourceError}
           describedBy={props.sourceError ? props.sourceErrorId : undefined}
+          tileRef={props.sourceAccount ? props.sourceRef : undefined}
         />
 
         <Show
@@ -266,6 +269,7 @@ export default function TransferAccountsPicker(
           clipClass="ks-hud-clip-top-left-bottom-right"
           invalid={!!props.destError}
           describedBy={props.destError ? props.destErrorId : undefined}
+          tileRef={!(props.sourceAccount && !props.destAccount) ? props.destRef : undefined}
         />
       </div>
 
@@ -274,7 +278,7 @@ export default function TransferAccountsPicker(
           {props.sourceError}
         </p>
       </Show>
-      <Show when={props.destAccount && props.destError}>
+      <Show when={props.destError && !(props.sourceAccount && !props.destAccount)}>
         <p id={props.destErrorId} role="alert" class="mt-1 text-xs text-[var(--ks-danger,#ef4444)]">
           {props.destError}
         </p>

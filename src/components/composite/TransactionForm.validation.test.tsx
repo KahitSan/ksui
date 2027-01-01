@@ -220,4 +220,30 @@ describe("TransactionForm inline field validation", () => {
     fireEvent.click(view.getByRole("radio", { name: "Cash" }));
     expect(onClearFieldError).toHaveBeenCalledWith("sourceAccount");
   });
+
+  it("renders destError alert without dangling aria-describedby when both transfer accounts are empty", () => {
+    const view = render(() => (
+      <TransactionForm
+        {...baseProps({
+          category: "business",
+          accounts: [
+            { id: 1, name: "Cash", type: "cash" },
+            { id: 2, name: "Bank", type: "bank" },
+          ],
+          fieldErrors: {
+            sourceAccount: "Pick source account",
+            destAccount: "Pick destination account",
+          },
+        })}
+      />
+    ));
+
+    const destTile = view.getByTestId("transactions-form-transfer-tile-to");
+    expect(destTile.getAttribute("aria-invalid")).toBe("true");
+    const destErrId = destTile.getAttribute("aria-describedby");
+    expect(destErrId).toBeTruthy();
+    const destAlert = document.getElementById(destErrId!);
+    expect(destAlert?.getAttribute("role")).toBe("alert");
+    expect(destAlert?.textContent).toBe("Pick destination account");
+  });
 });

@@ -421,9 +421,13 @@ export default function TransactionForm(props: TransactionFormProps) {
       el.scrollIntoView({ behavior: "smooth", block: "center" });
     }
     const focusTarget =
-      el.tabIndex >= 0 || el.matches("input, select, textarea, button, [role='radiogroup']")
-        ? el
-        : el.querySelector<HTMLElement>("button, input, select, textarea");
+      el.getAttribute("role") === "radiogroup"
+        ? el.querySelector<HTMLElement>('[role="radio"][tabindex="0"]') ??
+          el.querySelector<HTMLElement>('[role="radio"]') ??
+          el
+        : el.tabIndex >= 0 || el.matches("input, select, textarea, button")
+          ? el
+          : el.querySelector<HTMLElement>("button, input, select, textarea");
     focusTarget?.focus?.();
   });
   const [dragging, setDragging] = createSignal(false);
