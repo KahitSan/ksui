@@ -18,9 +18,12 @@ import MentionTextarea from "../src/components/composite/MentionTextarea";
 import AddAttachmentTile from "../src/components/base/AddAttachmentTile";
 import ActionMenu from "../src/components/base/ActionMenu";
 import ModalHeader from "../src/components/base/ModalHeader";
+import Tooltip from "../src/components/base/Tooltip";
 import MultiSelectGroup from "../src/components/base/MultiSelectGroup";
 import ProgressBar from "../src/components/base/ProgressBar";
 import SegmentedFilter from "../src/components/base/SegmentedFilter";
+import { ResourcePage } from "../src/components/composite/resource/ResourcePage";
+import type { ResourceRow, ResourceUiSpec } from "../src/components/composite/resource/spec";
 import { confirm } from "../src/utils/confirm";
 import Store from "../src/icons/store";
 import List from "../src/icons/list";
@@ -64,6 +67,53 @@ window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
       )
     );
   }
+  if (url.includes("/api/contacts")) {
+    const sampleRows: ResourceRow[] = [
+      {
+        id: 1,
+        name: "Northstar Supply Co.",
+        type: "vendor",
+        email: "orders@northstar.example",
+        phone: "555-0142",
+        tax_id: "123-456-789-000",
+        city: "Austin",
+        address: "400 Congress Ave, Suite 1200, Austin, TX 78701",
+        notes: "Preferred supplier for hardware orders. Net 30 payment terms.",
+        is_active: true,
+        updated_at: "2026-12-15T10:30:00Z",
+      },
+      {
+        id: 2,
+        name: "Harbor Logistics",
+        type: "partner",
+        email: "dispatch@harbor.example",
+        phone: "555-0199",
+        tax_id: "987-654-321-000",
+        city: "Seattle",
+        address: "1100 Alaskan Way, Seattle, WA 98101",
+        notes: "Cold-chain freight carrier.",
+        is_active: false,
+        updated_at: "2026-11-02T08:15:00Z",
+      },
+    ];
+    const match = url.match(/\/api\/contacts\/(\d+)/);
+    if (match) {
+      const id = Number(match[1]);
+      const found = sampleRows.find((r) => r.id === id) ?? sampleRows[0];
+      return Promise.resolve(
+        new Response(JSON.stringify(found), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      );
+    }
+    return Promise.resolve(
+      new Response(JSON.stringify({ data: sampleRows, total: sampleRows.length }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+  }
   return realFetch(input, init);
 };
 
@@ -83,6 +133,9 @@ const DATA: Row[] = [
 function ModalSection() {
   const [open, setOpen] = createSignal(false);
   const [structuredOpen, setStructuredOpen] = createSignal(false);
+  const [infoOpen, setInfoOpen] = createSignal(false);
+  const [outerOpen, setOuterOpen] = createSignal(false);
+  const [innerOpen, setInnerOpen] = createSignal(false);
   return (
     <section data-testid="modal-section">
       <h2>Modal</h2>
@@ -91,6 +144,12 @@ function ModalSection() {
       </button>
       <button data-testid="structured-modal-open" onClick={() => setStructuredOpen(true)}>
         Open Structured Modal
+      </button>
+      <button data-testid="info-tooltip-modal-open" onClick={() => setInfoOpen(true)}>
+        Open Info Tooltip Modal
+      </button>
+      <button data-testid="nested-modal-open" onClick={() => setOuterOpen(true)}>
+        Open Nested Modal
       </button>
       {open() && (
         <Modal onClose={() => setOpen(false)}>
@@ -114,6 +173,66 @@ function ModalSection() {
             <button type="button" onClick={() => setStructuredOpen(false)}>Cancel</button>
             <button type="button" onClick={() => setStructuredOpen(false)}>Confirm</button>
           </ModalFooter>
+        </Modal>
+      )}
+      {infoOpen() && (
+        <Modal onClose={() => setInfoOpen(false)} ariaLabel="Summary dialog" size="md">
+          <ModalHeader
+            title={() => (
+              <span style={{ display: "inline-flex", "align-items": "center", gap: "8px" }}>
+                <span>Summary</span>
+                <Tooltip content="Export includes selected filters only." placement="bottom" align="start" wrap>
+                  <button
+                    type="button"
+                    data-testid="info-tooltip-btn"
+                    aria-label="More information"
+                    style={{
+                      width: "20px",
+                      height: "20px",
+                      "border-radius": "4px",
+                      border: "1px solid var(--ks-border-strong,#3f3f46)",
+                      background: "var(--ks-surface-raised,#1a1a1a)",
+                      color: "var(--ks-fg,#ffffff)",
+                      "font-family": "serif",
+                      "font-style": "italic",
+                      "font-size": "11px",
+                      "line-height": "1",
+                    }}
+                  >
+                    i
+                  </button>
+                </Tooltip>
+              </span>
+            )}
+            onClose={() => setInfoOpen(false)}
+          />
+          <ModalBody>
+            <p style={{ margin: "0 0 8px" }}>No form inputs in this summary modal.</p>
+            <p style={{ margin: 0, color: "var(--ks-fg-muted,#a1a1aa)" }}>
+              The header info tooltip stays hidden until hovered or reached via keyboard Tab.
+            </p>
+          </ModalBody>
+          <ModalFooter>
+            <button type="button" onClick={() => setInfoOpen(false)}>Close</button>
+          </ModalFooter>
+        </Modal>
+      )}
+      {outerOpen() && (
+        <Modal onClose={() => setOuterOpen(false)} ariaLabel="Outer dialog" size="md">
+          <ModalHeader title="Outer dialog" onClose={() => setOuterOpen(false)} />
+          <ModalBody>
+            <button type="button" data-testid="nested-inner-open" onClick={() => setInnerOpen(true)}>
+              Open Inner
+            </button>
+          </ModalBody>
+        </Modal>
+      )}
+      {innerOpen() && (
+        <Modal onClose={() => setInnerOpen(false)} ariaLabel="Inner dialog" size="sm">
+          <ModalHeader title="Inner dialog" onClose={() => setInnerOpen(false)} />
+          <ModalBody>
+            <p data-testid="nested-inner-content">Inner content</p>
+          </ModalBody>
         </Modal>
       )}
     </section>
@@ -583,11 +702,93 @@ function BasePrimitivesSection() {
   );
 }
 
+const CONTACT_SPEC: ResourceUiSpec = {
+  basePath: "/api/contacts",
+  title: "Contacts",
+  permissions: {
+    view: "contacts.view",
+    create: "contacts.create",
+    edit: ["contacts.edit"],
+    delete: "contacts.delete",
+    restore: "contacts.restore",
+  },
+  softDeleteField: "is_active",
+  columns: [
+    { key: "name", title: "Name", render: { type: "title" } },
+    { key: "type", title: "Type", render: { type: "enum", labels: { vendor: "Vendor", partner: "Partner" } } },
+    { key: "city", title: "City", render: { type: "text", muted: true } },
+  ],
+  fields: [
+    { key: "name", label: "Display Name", type: "text", required: true, placeholder: "e.g. Northstar Supply", transform: "trim" },
+    { key: "type", label: "Category", type: "select", options: [{ value: "vendor", label: "Vendor" }, { value: "partner", label: "Partner" }], default: "vendor" },
+    { key: "email", label: "Email", type: "text", placeholder: "orders@example.com", transform: "trimOrNull" },
+    { key: "phone", label: "Phone", type: "text", placeholder: "555-0100", transform: "trimOrNull" },
+    { key: "tax_id", label: "Tax ID", type: "text", placeholder: "000-000-000-000", transform: "trimOrNull" },
+    { key: "city", label: "City", type: "text", placeholder: "Austin", transform: "trimOrNull" },
+    { key: "website", label: "Website", type: "text", placeholder: "https://example.com", transform: "trimOrNull" },
+    { key: "postal", label: "Postal Code", type: "text", placeholder: "78701", transform: "trimOrNull" },
+    { key: "address", label: "Address", type: "textarea", rows: 3, placeholder: "Street, city, postal code", transform: "trimOrNull" },
+    { key: "notes", label: "Notes", type: "textarea", rows: 3, placeholder: "Payment terms or instructions", transform: "trimOrNull" },
+  ],
+  detail: [
+    { label: "Category", value: { type: "enum", key: "type", labels: { vendor: "Vendor", partner: "Partner" } } },
+    { label: "Email", value: { type: "field", key: "email" } },
+    { label: "Phone", value: { type: "field", key: "phone" } },
+    { label: "Tax ID", value: { type: "field", key: "tax_id" } },
+    { label: "City", value: { type: "field", key: "city" } },
+    { label: "Updated", value: { type: "datetime", key: "updated_at" } },
+    { label: "Address", value: { type: "field", key: "address" } },
+    { label: "Notes", value: { type: "field", key: "notes" } },
+    { label: "Status", value: { type: "status", key: "is_active", active: "Active", inactive: "Archived" } },
+  ],
+  labels: {
+    add: "Add Contact",
+    createTitle: "Create Contact",
+    createSubmit: "Create Contact",
+    editTitle: "Edit Contact",
+    editSubmit: "Save Changes",
+    titleField: "name",
+    searchPlaceholder: "Search contacts",
+    empty: "No contacts",
+    noResults: "No matching contacts",
+    createErrorFallback: "Could not create contact",
+    updateErrorFallback: "Could not update contact",
+    networkError: "Network error",
+    archiveTitle: "Archive Contact",
+    archiveMessage: "Archive this contact?",
+    archiveConfirm: "Archive",
+  },
+  testIdPrefix: "contacts",
+};
+
+function ResourcePageSection() {
+  return (
+    <section data-testid="resource-page-section">
+      <h2>ResourcePage</h2>
+      <ResourcePage
+        spec={CONTACT_SPEC}
+        host={{
+          PageShell: (p) => (
+            <div style={{ border: "1px solid var(--ks-border, rgba(63,63,70,0.6))", padding: "12px", "border-radius": "8px" }}>
+              <div style={{ display: "flex", "justify-content": "space-between", "align-items": "center", "margin-bottom": "12px" }}>
+                <h3 style={{ margin: 0 }}>{p.title}</h3>
+                <div>{p.actions}</div>
+              </div>
+              {p.children}
+            </div>
+          ),
+        }}
+      />
+    </section>
+  );
+}
+
 function App() {
   return (
     <>
       <h1>ksui e2e</h1>
       <ModalSection />
+      <ResourcePageSection />
       <DatePickerSection />
       <DataTableSection />
       <ComboBoxSection />

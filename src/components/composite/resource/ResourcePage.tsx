@@ -11,6 +11,7 @@
 import {
   createMemo,
   createSignal,
+  createUniqueId,
   For,
   onCleanup,
   Show,
@@ -19,14 +20,13 @@ import {
 } from "solid-js";
 import { createStore } from "solid-js/store";
 import Plus from "../../../icons/plus";
-import X from "../../../icons/x";
 import Archive from "../../../icons/archive";
 import ArchiveRestore from "../../../icons/archive-restore";
 import Pencil from "../../../icons/pencil";
 import TriangleAlert from "../../../icons/triangle-alert";
 import SegmentedFilter from "../../base/SegmentedFilter";
 import Button from "../../base/Button";
-import Modal, { ModalBody } from "../../base/Modal";
+import Modal, { ModalBody, ModalFooter } from "../../base/Modal";
 import ModalHeader from "../../base/ModalHeader";
 import DataTable, {
   type DataTableColumn,
@@ -46,8 +46,9 @@ import {
   type ResourceUiSpec,
 } from "./spec";
 import { renderCell } from "./cells";
-import { ResourceForm } from "./ResourceForm";
-import { ResourceDetail } from "./ResourceDetail";
+import { ResourceModalForm } from "./ResourceModalForm";
+import { ResourceEntityDetail } from "./ResourceEntityDetail";
+import { ensureResourceModalStyles } from "./resource-modal-styles";
 import SyncStatusIcon, { syncStateOf } from "../../base/SyncStatusIcon";
 import { createPendingChanges, pendingByRef, pendingCreates } from "../pending-changes";
 import type { PendingChange } from "../OfflinePending";
@@ -122,6 +123,7 @@ async function listErrorFrom(res: Response, fallback: string): Promise<ListError
 export function ResourcePage<T extends ResourceRow>(
   props: ResourcePageProps<T>
 ) {
+  ensureResourceModalStyles();
   const spec = props.spec;
   const ep = endpoints(spec);
   const doFetch =
@@ -168,6 +170,8 @@ export function ResourcePage<T extends ResourceRow>(
   const [detailError, setDetailError] = createSignal("");
   const [editing, setEditing] = createSignal(false);
   const [createOpen, setCreateOpen] = createSignal(false);
+  const createFormId = `ksui-resource-create-${createUniqueId()}`;
+  const editFormId = `ksui-resource-edit-${createUniqueId()}`;
   let detailReqToken = 0;
 
   const [form, setForm] = createStore<Record<string, string>>(
@@ -519,138 +523,116 @@ export function ResourcePage<T extends ResourceRow>(
             setCreateOpen(false);
             resetForm();
           }}
-          size="lg"
+          size="2xl"
+          ariaLabel={spec.labels.createTitle}
         >
-          <div data-testid={`${spec.testIdPrefix}-create-modal`}>
-            <div class="flex items-center justify-between mb-6">
-              <h2 class="text-lg font-semibold text-[var(--ks-fg,#ffffff)]">
-                {spec.labels.createTitle}
-              </h2>
-              <button
-                onClick={() => {
-                  setCreateOpen(false);
-                  resetForm();
-                }}
-                class="text-[var(--ks-fg-subtle,#71717a)] hover:text-[var(--ks-fg,#ffffff)] cursor-pointer"
-                aria-label="Close"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <ResourceForm
-              spec={spec}
-              values={form}
-              setValue={setValue}
-              error={error()}
-              saving={saving()}
-              submitLabel={spec.labels.createSubmit}
-              onSubmit={handleCreate}
-              onCancel={() => {
+          <div
+            data-testid={`${spec.testIdPrefix}-create-modal`}
+            class="ksui-resource-modal-shell flex flex-col flex-1 min-h-0 overflow-hidden"
+          >
+            <ModalHeader
+              title={spec.labels.createTitle}
+              onClose={() => {
                 setCreateOpen(false);
                 resetForm();
               }}
             />
+            <ModalBody data-testid={`${spec.testIdPrefix}-create-body`}>
+              <ResourceModalForm
+                spec={spec}
+                formId={createFormId}
+                values={form}
+                setValue={setValue}
+                error={error()}
+                onSubmit={handleCreate}
+              />
+            </ModalBody>
+            <ModalFooter data-testid={`${spec.testIdPrefix}-create-footer`}>
+              <Button
+                type="button"
+                intent="secondary"
+                variant="ghost"
+                onClick={() => {
+                  setCreateOpen(false);
+                  resetForm();
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                intent="primary"
+                variant="clip1"
+                disabled={saving()}
+                onClick={handleCreate}
+                data-testid={`${spec.testIdPrefix}-form-submit`}
+              >
+                {spec.labels.createSubmit}
+              </Button>
+            </ModalFooter>
           </div>
         </Modal>
       </Show>
 
       {/* Detail / edit modal */}
       <Show when={detailId() !== null}>
-        <Modal onClose={closeDetail} size="lg" ariaLabel="Details">
+        <Modal
+          onClose={closeDetail}
+          size="2xl"
+          ariaLabel={editing() ? spec.labels.editTitle : "Details"}
+        >
           <div
             data-testid={`${spec.testIdPrefix}-detail-modal`}
-            class="flex flex-col min-h-0 overflow-hidden"
+            class="ksui-resource-modal-shell flex flex-col flex-1 min-h-0 overflow-hidden"
           >
             <ModalHeader
               title={() => (
-                <div class="flex items-center justify-between gap-2 min-w-0">
-                  <Show
-                    when={!detailLoading()}
-                    fallback={
-                      <span
-                        class="inline-block h-5 w-40 rounded bg-[var(--ks-surface-raised,#1a1a1a)] animate-pulse motion-reduce:animate-none"
-                        aria-hidden="true"
-                      />
-                    }
-                  >
-                    <span class="truncate">
-                      {editing()
-                        ? spec.labels.editTitle
-                        : detailRow()
-                          ? String(detailRow()![spec.labels.titleField] ?? "")
-                          : "Details"}
-                    </span>
-                  </Show>
-                  <Show
-                    when={
-                      !detailLoading() &&
-                      !editing() &&
-                      (canEdit() ||
-                        (detailRow()?.[spec.softDeleteField] ? canDelete() : canRestore()))
-                        ? detailRow()
-                        : null
-                    }
-                  >
-                    {(row) => (
-                      <div class="flex items-center gap-1 shrink-0">
-                        <Show when={canEdit()}>
-                          <button
-                            type="button"
-                            onClick={startEdit}
-                            class="text-[var(--ks-fg-subtle,#71717a)] hover:text-[var(--ks-accent,#fbbf24)] cursor-pointer p-1"
-                            title="Edit"
-                            aria-label="Edit"
-                          >
-                            <Pencil size={16} />
-                          </button>
-                        </Show>
-                        <Show when={row()[spec.softDeleteField] ? canDelete() : canRestore()}>
-                          {row()[spec.softDeleteField] ? (
-                            <button
-                              type="button"
-                              onClick={() => handleArchive(row().id)}
-                              class="text-[var(--ks-fg-subtle,#71717a)] hover:text-[var(--ks-danger-fg,#f87171)] cursor-pointer p-1"
-                              title="Archive"
-                              aria-label="Archive"
-                            >
-                              <Archive size={16} />
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => handleRestore(row().id)}
-                              class="text-[var(--ks-fg-subtle,#71717a)] hover:text-[var(--ks-success-fg,#34d399)] cursor-pointer p-1"
-                              title="Restore"
-                              aria-label="Restore"
-                            >
-                              <ArchiveRestore size={16} />
-                            </button>
-                          )}
-                        </Show>
-                      </div>
-                    )}
-                  </Show>
-                </div>
+                <Show
+                  when={!detailLoading()}
+                  fallback={
+                    <span
+                      class="inline-block h-5 w-40 rounded bg-[var(--ks-surface-raised,#1a1a1a)] animate-pulse motion-reduce:animate-none"
+                      aria-hidden="true"
+                    />
+                  }
+                >
+                  <span class="truncate">
+                    {editing()
+                      ? spec.labels.editTitle
+                      : detailRow()
+                        ? String(detailRow()![spec.labels.titleField] ?? "")
+                        : "Details"}
+                  </span>
+                </Show>
               )}
               onClose={closeDetail}
             />
-            <ModalBody>
+            <ModalBody data-testid={`${spec.testIdPrefix}-detail-body`}>
               <Show when={detailLoading()}>
                 <div
-                  class="space-y-4"
+                  class="space-y-5"
                   role="status"
                   aria-busy="true"
                   aria-label="Loading"
                   data-testid={`${spec.testIdPrefix}-detail-skeleton`}
                 >
-                  <For each={Array.from({ length: Math.max(spec.detail.length, 3) })}>
-                    {() => (
-                      <div class="space-y-1.5">
-                        <div class="h-3 w-24 rounded bg-[var(--ks-surface-raised,#1a1a1a)] animate-pulse motion-reduce:animate-none" />
-                        <div class="h-4 w-3/4 rounded bg-[var(--ks-surface-raised,#1a1a1a)] animate-pulse motion-reduce:animate-none" />
-                      </div>
-                    )}
-                  </For>
+                  <div class="flex items-center gap-3 border-b border-[var(--ks-border,rgba(39,39,42,0.5))] pb-4">
+                    <div class="h-10 w-10 rounded-full bg-[var(--ks-surface-raised,#1a1a1a)] animate-pulse motion-reduce:animate-none shrink-0" />
+                    <div class="space-y-1.5 flex-1">
+                      <div class="h-4 w-44 rounded bg-[var(--ks-surface-raised,#1a1a1a)] animate-pulse motion-reduce:animate-none" />
+                      <div class="h-3 w-24 rounded bg-[var(--ks-surface-raised,#1a1a1a)] animate-pulse motion-reduce:animate-none" />
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+                    <For each={Array.from({ length: Math.max(spec.detail.length, 4) })}>
+                      {() => (
+                        <div class="space-y-1.5 border-b border-[var(--ks-border,rgba(39,39,42,0.5))] pb-2.5">
+                          <div class="h-3 w-20 rounded bg-[var(--ks-surface-raised,#1a1a1a)] animate-pulse motion-reduce:animate-none" />
+                          <div class="h-4 w-3/4 rounded bg-[var(--ks-surface-raised,#1a1a1a)] animate-pulse motion-reduce:animate-none" />
+                        </div>
+                      )}
+                    </For>
+                  </div>
                 </div>
               </Show>
               <Show when={!detailLoading() && detailError()}>
@@ -689,23 +671,128 @@ export function ResourcePage<T extends ResourceRow>(
                     </Show>
                     <Show
                       when={editing()}
-                      fallback={<ResourceDetail rows={spec.detail} row={row()} />}
+                      fallback={
+                        <ResourceEntityDetail
+                          titleField={spec.labels.titleField}
+                          rows={spec.detail}
+                          row={row()}
+                        />
+                      }
                     >
-                      <ResourceForm
+                      <ResourceModalForm
                         spec={spec}
+                        formId={editFormId}
                         values={form}
                         setValue={setValue}
                         error={error()}
-                        saving={saving()}
-                        submitLabel={spec.labels.editSubmit}
                         onSubmit={handleUpdate}
-                        onCancel={() => setEditing(false)}
                       />
                     </Show>
                   </>
                 )}
               </Show>
             </ModalBody>
+            <ModalFooter
+              data-testid={`${spec.testIdPrefix}-detail-footer`}
+              class="ksui-resource-footer-between justify-between"
+            >
+              <Show
+                when={!detailLoading() && !detailError() && detailRow()}
+                fallback={
+                  <div class="ksui-resource-footer-end flex w-full justify-end">
+                    <Button
+                      type="button"
+                      intent="secondary"
+                      variant="ghost"
+                      onClick={closeDetail}
+                    >
+                      Close
+                    </Button>
+                  </div>
+                }
+              >
+                {(row) => (
+                  <Show
+                    when={!editing()}
+                    fallback={
+                      <div class="ksui-resource-footer-end flex w-full justify-end gap-2">
+                        <Button
+                          type="button"
+                          intent="secondary"
+                          variant="ghost"
+                          onClick={() => setEditing(false)}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="button"
+                          intent="primary"
+                          variant="clip1"
+                          disabled={saving()}
+                          onClick={handleUpdate}
+                          data-testid={`${spec.testIdPrefix}-form-submit`}
+                        >
+                          {spec.labels.editSubmit}
+                        </Button>
+                      </div>
+                    }
+                  >
+                    <div class="ksui-resource-footer-group flex items-center gap-2 min-w-0">
+                      <Show when={row()[spec.softDeleteField] ? canDelete() : canRestore()}>
+                        {row()[spec.softDeleteField] ? (
+                          <Button
+                            type="button"
+                            intent="danger"
+                            variant="ghost"
+                            icon={Archive}
+                            onClick={() => handleArchive(row().id)}
+                            title="Archive"
+                            aria-label="Archive"
+                          >
+                            Archive
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            intent="secondary"
+                            variant="ghost"
+                            icon={ArchiveRestore}
+                            onClick={() => handleRestore(row().id)}
+                            title="Restore"
+                            aria-label="Restore"
+                          >
+                            Restore
+                          </Button>
+                        )}
+                      </Show>
+                    </div>
+                    <div class="ksui-resource-footer-actions flex items-center gap-2 shrink-0">
+                      <Button
+                        type="button"
+                        intent="secondary"
+                        variant="ghost"
+                        onClick={closeDetail}
+                      >
+                        Close
+                      </Button>
+                      <Show when={canEdit()}>
+                        <Button
+                          type="button"
+                          intent="primary"
+                          variant="clip1"
+                          icon={Pencil}
+                          onClick={startEdit}
+                          title="Edit"
+                          aria-label="Edit"
+                        >
+                          Edit
+                        </Button>
+                      </Show>
+                    </div>
+                  </Show>
+                )}
+              </Show>
+            </ModalFooter>
           </div>
         </Modal>
       </Show>

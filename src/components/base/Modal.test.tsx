@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createResource, Suspense } from "solid-js";
-import { cleanup, render, screen } from "@solidjs/testing-library";
+import { createResource, createSignal, Show, Suspense } from "solid-js";
+import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
 import { checkPattern } from "../../test/check-pattern";
 import Modal, { ModalBody, ModalFooter } from "./Modal";
 import ModalHeader from "./ModalHeader";
+import Tooltip from "./Tooltip";
 
 // Modal is the most critical shared widget — it wraps a native <dialog> with
 // focus trap, Escape handling, and backdrop-click dismissal. Every plugin's
@@ -253,5 +254,198 @@ describe("Modal", () => {
     );
     expect(screen.queryByTestId("custom-sheet-skeleton")).toBeNull();
     expect(screen.queryByTestId("parent-blank")).toBeNull();
+  });
+
+  describe("initial focus and focus restoration", () => {
+    const proto = HTMLDialogElement.prototype;
+    const original = { showModal: proto.showModal, close: proto.close };
+    beforeEach(() => {
+      proto.showModal = function (this: HTMLDialogElement) {
+        this.setAttribute("open", "");
+      };
+      proto.close = function (this: HTMLDialogElement) {
+        this.removeAttribute("open");
+      };
+    });
+    afterEach(() => {
+      cleanup();
+      proto.showModal = original.showModal;
+      proto.close = original.close;
+    });
+
+    it("focuses the dialog container instead of a header info tooltip or close button when there are no inputs", async () => {
+      render(() => (
+        <Modal onClose={() => {}} ariaLabel="Info dialog">
+          <ModalHeader
+            title={() => (
+              <span class="inline-flex items-center gap-2">
+                <span>Details</span>
+                <Tooltip content="Helpful note">
+                  <button type="button" data-testid="header-info-btn">
+                    i
+                  </button>
+                </Tooltip>
+              </span>
+            )}
+            onClose={() => {}}
+          />
+          <ModalBody>
+            <p>Read-only summary</p>
+          </ModalBody>
+        </Modal>
+      ));
+
+      const card = document.body.querySelector<HTMLElement>(".ksui-modal-card")!;
+      expect(card.getAttribute("tabindex")).toBe("-1");
+      expect(document.activeElement).toBe(card);
+      expect(document.activeElement).not.toBe(screen.getByTestId("header-info-btn"));
+      await checkPattern(document.body, "dialog");
+    });
+
+    it("focuses the first form input inside ModalBody over header buttons", () => {
+      render(() => (
+        <Modal onClose={() => {}} ariaLabel="Form dialog">
+          <ModalHeader
+            title={() => (
+              <span class="inline-flex items-center gap-2">
+                <span>Create</span>
+                <button type="button" data-testid="header-info-btn">
+                  i
+                </button>
+              </span>
+            )}
+            onClose={() => {}}
+          />
+          <ModalBody>
+            <input data-testid="first-input" type="text" />
+          </ModalBody>
+        </Modal>
+      ));
+
+      expect(document.activeElement).toBe(screen.getByTestId("first-input"));
+    });
+
+    it("restores focus to the trigger element on Escape, close X, backdrop click, and Cancel", async () => {
+      const modes = ["escape", "close-x", "backdrop", "cancel"] as const;
+      for (const mode of modes) {
+        const [open, setOpen] = createSignal(false);
+        render(() => (
+          <>
+            <button type="button" data-testid={`trigger-${mode}`} onClick={() => setOpen(true)}>
+              Open
+            </button>
+            <Show when={open()}>
+              <Modal onClose={() => setOpen(false)} ariaLabel="Focus test">
+                <ModalHeader title="Focus test" onClose={() => setOpen(false)} />
+                <ModalBody>
+                  <p>Body</p>
+                </ModalBody>
+                <ModalFooter>
+                  <button type="button" data-testid={`cancel-${mode}`} onClick={() => setOpen(false)}>
+                    Cancel
+                  </button>
+                </ModalFooter>
+              </Modal>
+            </Show>
+          </>
+        ));
+
+        const trigger = screen.getByTestId(`trigger-${mode}`);
+        trigger.focus();
+        expect(document.activeElement).toBe(trigger);
+        fireEvent.click(trigger);
+
+        const dialog = document.body.querySelector("dialog")!;
+        expect(dialog).toBeTruthy();
+
+        if (mode === "escape") {
+          dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+        } else if (mode === "close-x") {
+          fireEvent.click(screen.getByLabelText("Close"));
+        } else if (mode === "backdrop") {
+          fireEvent.click(dialog);
+        } else {
+          fireEvent.click(screen.getByTestId(`cancel-${mode}`));
+        }
+
+        await new Promise<void>((resolve) => queueMicrotask(resolve));
+        expect(document.activeElement).toBe(trigger);
+        cleanup();
+      }
+    });
+
+    it("restores focus to the nested trigger inside the underlying modal when the top modal closes", async () => {
+      const [outerOpen, setOuterOpen] = createSignal(false);
+      const [innerOpen, setInnerOpen] = createSignal(false);
+      render(() => (
+        <>
+          <button type="button" data-testid="outer-trigger" onClick={() => setOuterOpen(true)}>
+            Outer
+          </button>
+          <Show when={outerOpen()}>
+            <Modal onClose={() => setOuterOpen(false)} ariaLabel="Outer dialog">
+              <ModalHeader title="Outer dialog" onClose={() => setOuterOpen(false)} />
+              <ModalBody>
+                <button type="button" data-testid="inner-trigger" onClick={() => setInnerOpen(true)}>
+                  Inner
+                </button>
+              </ModalBody>
+            </Modal>
+          </Show>
+          <Show when={innerOpen()}>
+            <Modal onClose={() => setInnerOpen(false)} ariaLabel="Inner dialog">
+              <ModalHeader title="Inner dialog" onClose={() => setInnerOpen(false)} />
+              <ModalBody>
+                <p>Nested</p>
+              </ModalBody>
+            </Modal>
+          </Show>
+        </>
+      ));
+
+      const outerTrigger = screen.getByTestId("outer-trigger");
+      outerTrigger.focus();
+      fireEvent.click(outerTrigger);
+
+      const innerTrigger = screen.getByTestId("inner-trigger");
+      innerTrigger.focus();
+      fireEvent.click(innerTrigger);
+
+      const dialogs = document.body.querySelectorAll("dialog");
+      expect(dialogs.length).toBe(2);
+      dialogs[1].dispatchEvent(new Event("cancel", { cancelable: true }));
+
+      await new Promise<void>((resolve) => queueMicrotask(resolve));
+      expect(document.activeElement).toBe(innerTrigger);
+    });
+
+    it("ignores detached trigger elements gracefully when restoring focus", async () => {
+      const [showTrigger, setShowTrigger] = createSignal(true);
+      const [open, setOpen] = createSignal(false);
+      render(() => (
+        <>
+          <Show when={showTrigger()}>
+            <button type="button" data-testid="ephemeral-trigger" onClick={() => setOpen(true)}>
+              Open
+            </button>
+          </Show>
+          <Show when={open()}>
+            <Modal onClose={() => setOpen(false)} ariaLabel="Ephemeral">
+              <ModalBody>
+                <p>Content</p>
+              </ModalBody>
+            </Modal>
+          </Show>
+        </>
+      ));
+
+      const trigger = screen.getByTestId("ephemeral-trigger");
+      trigger.focus();
+      fireEvent.click(trigger);
+      setShowTrigger(false);
+      setOpen(false);
+      await new Promise<void>((resolve) => queueMicrotask(resolve));
+      expect(document.body.querySelector("dialog")).toBeNull();
+    });
   });
 });
