@@ -21,7 +21,7 @@ export default function FormField(props: FormFieldProps) {
       <label for={props.id} class="block text-xs text-[var(--ks-fg-subtle,#71717a)] mb-1">{props.label}</label>
       {props.children}
       <Show when={props.error}>
-        <p id={props.errorId} role="alert" class="mt-1 text-xs text-[var(--ks-danger,#ef4444)]">{props.error}</p>
+        <p id={props.errorId} role="alert" class="mt-1 text-xs text-[var(--ks-danger-fg,#f87171)]">{props.error}</p>
       </Show>
       <Show when={!props.error && props.hint}>
         <p class="text-[10px] text-[var(--ks-fg-subtle,#71717a)] mt-1">{props.hint}</p>

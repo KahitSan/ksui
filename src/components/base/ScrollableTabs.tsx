@@ -26,7 +26,7 @@ const CSS = `
 .ksui-stabs-tab:focus-visible{outline:none;box-shadow:inset 0 -2px 0 var(--ks-focus-ring,#c9a961);color:var(--ks-fg,#ffffff);}
 .ksui-stabs-count{display:inline-flex;align-items:center;justify-content:center;min-width:1.125rem;height:1.125rem;padding:0 0.3125rem;border-radius:9999px;font-size:0.6875rem;line-height:1;font-weight:600;font-variant-numeric:tabular-nums;background:color-mix(in srgb, var(--ks-fg, #ffffff) 10%, transparent);color:var(--ks-fg-muted,#a1a1aa);}
 .ksui-stabs-count[data-tone="danger"]{background:var(--ks-danger,#ef4444);color:var(--ksui-stabs-danger-fg,#ffffff);}
-.ksui-stabs-count[data-tone="primary"]{background:color-mix(in srgb, var(--ks-primary, #c9a961) 20%, transparent);color:var(--ks-primary,#c9a961);}
+.ksui-stabs-count[data-tone="primary"]{background:color-mix(in srgb, var(--ks-primary, #c9a961) 20%, transparent);color:var(--ks-accent-selected-fg,#c9a961);}
 .ksui-stabs-fade{pointer-events:none;position:absolute;top:0;bottom:1px;z-index:10;width:3rem;}
 .ksui-stabs-fade[data-side="left"]{left:0;background:linear-gradient(to right, var(--ks-bg,#0a0a0a) 45%, transparent);}
 .ksui-stabs-fade[data-side="right"]{right:0;background:linear-gradient(to left, var(--ks-bg,#0a0a0a) 45%, transparent);}

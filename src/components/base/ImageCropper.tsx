@@ -262,7 +262,7 @@ export default function ImageCropper(props: ImageCropperProps) {
         <button
           type="button"
           onClick={recenter}
-          class="text-[var(--ks-accent,#fbbf24)] hover:text-[var(--ks-accent-hover,#fcd34d)] transition-colors cursor-pointer disabled:opacity-50"
+          class="text-[var(--ks-accent-selected-fg,#fbbf24)] hover:text-[var(--ks-accent-selected-fg-hover,#fcd34d)] transition-colors cursor-pointer disabled:opacity-50"
           disabled={!image() || props.busy}
         >
           Reset selection

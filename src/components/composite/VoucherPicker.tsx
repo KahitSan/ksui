@@ -775,7 +775,7 @@ export default function VoucherPicker(props: VoucherPickerProps): JSX.Element {
                           type="button"
                           data-testid="voucher-picker-expand-description"
                           onClick={() => setDescOpen(true)}
-                          class="text-xs leading-tight text-[var(--ks-primary,#c9a961)] hover:underline transition-colors cursor-pointer"
+                          class="text-xs leading-tight text-[var(--ks-accent-selected-fg,#c9a961)] hover:underline transition-colors cursor-pointer"
                           aria-label="Show full description"
                         >
                           See more

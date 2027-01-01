@@ -37,7 +37,7 @@ export interface MentionTextareaProps {
 }
 
 const CHIP_BASE_CLASSES =
-  "inline-flex items-baseline align-baseline rounded bg-[color-mix(in_srgb,var(--ks-warning,#f59e0b)_15%,transparent)] text-[var(--ks-accent-hover,#fcd34d)] px-1.5 py-px text-[0.9em] mx-px";
+  "inline-flex items-baseline align-baseline rounded bg-[color-mix(in_srgb,var(--ks-warning,#f59e0b)_15%,transparent)] text-[var(--ks-warning-fg,#fbbf24)] px-1.5 py-px text-[0.9em] mx-px";
 const CHIP_UNRESOLVED_CLASSES =
   "inline-flex items-baseline align-baseline rounded bg-[color-mix(in_srgb,var(--ks-input-border,#3f3f46)_40%,transparent)] text-[var(--ks-fg-muted,#a1a1aa)] px-1.5 py-px text-[0.9em] mx-px";
 

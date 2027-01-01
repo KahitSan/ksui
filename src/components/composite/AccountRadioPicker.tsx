@@ -121,7 +121,7 @@ export default function AccountRadioPicker(props: AccountRadioPickerProps) {
                 }}
                 class="group flex items-center gap-2 rounded-lg border px-3 py-3 text-left text-sm transition-colors cursor-pointer ks-hud-clip-top-left-bottom-right"
                 classList={{
-                  "border-[color-mix(in_srgb,var(--ks-accent,#fbbf24)_50%,transparent)] bg-[color-mix(in_srgb,var(--ks-accent,#fbbf24)_10%,transparent)] text-[var(--ks-accent-hover,#fcd34d)]":
+                  "border-[color-mix(in_srgb,var(--ks-accent,#fbbf24)_50%,transparent)] bg-[color-mix(in_srgb,var(--ks-accent,#fbbf24)_10%,transparent)] text-[var(--ks-accent-selected-fg,#fcd34d)]":
                     selected(),
                   "border-[var(--ks-border-strong,#3f3f46)] bg-[color-mix(in_srgb,var(--ks-surface-raised,#1a1a1a)_50%,transparent)] text-[var(--ks-fg-muted,#a1a1aa)] hover:border-[var(--ks-border-strong,#3f3f46)] hover:bg-[var(--ks-surface-raised,#1a1a1a)]":
                     !selected(),
@@ -132,7 +132,7 @@ export default function AccountRadioPicker(props: AccountRadioPickerProps) {
                   size={24}
                   iconClass={
                     selected()
-                      ? "text-[var(--ks-accent-hover,#fcd34d)]"
+                      ? "text-[var(--ks-accent-selected-fg,#fcd34d)]"
                       : "text-[var(--ks-fg-muted,#a1a1aa)]"
                   }
                 />

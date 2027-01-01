@@ -151,12 +151,12 @@ const TONE_CLASSES: Record<
   },
   blue: {
     bg: "bg-[color-mix(in_srgb,var(--ks-info,#38bdf8)_10%,transparent)]",
-    text: "text-[var(--ks-info,#38bdf8)]",
+    text: "text-[var(--ks-info-fg,#7dd3fc)]",
     border: "border-[color-mix(in_srgb,var(--ks-info,#38bdf8)_30%,transparent)]",
   },
   amber: {
     bg: "bg-[color-mix(in_srgb,var(--ks-accent,#fbbf24)_10%,transparent)]",
-    text: "text-[var(--ks-accent,#fbbf24)]",
+    text: "text-[var(--ks-accent-selected-fg,#fbbf24)]",
     border: "border-[color-mix(in_srgb,var(--ks-accent,#fbbf24)_30%,transparent)]",
   },
 };
@@ -361,7 +361,7 @@ export default function TransactionForm(props: TransactionFormProps) {
 .ks-transaction-compact form{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;min-height:0!important;overflow:hidden!important}
 .ks-transaction-compact-type-switcher{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.375rem;margin:0 1.25rem .25rem;padding:.375rem;border-radius:.75rem;background:color-mix(in srgb,var(--ks-fg,#ffffff) 5%,transparent)}
 .ks-transaction-compact-type-switcher>button{min-height:2.25rem;border:0;border-radius:.5rem;padding:.5rem .25rem}
-.ks-transaction-compact-type-switcher>button.ks-transaction-type-active{background:color-mix(in srgb,var(--ks-primary,#c9a961) 16%,transparent);color:var(--ks-primary,#c9a961)}
+.ks-transaction-compact-type-switcher>button.ks-transaction-type-active{background:color-mix(in srgb,var(--ks-primary,#c9a961) 16%,transparent);color:var(--ks-accent-selected-fg,#c9a961)}
 .ks-transaction-compact-type-switcher>button.ks-transaction-type-sale.ks-transaction-type-active{background:color-mix(in srgb,var(--ks-success,#10b981) 16%,transparent);color:var(--ks-success-fg,#34d399)}
 .ks-transaction-compact-type-switcher>button.ks-transaction-type-expense.ks-transaction-type-active{background:color-mix(in srgb,var(--ks-danger,#ef4444) 16%,transparent);color:var(--ks-danger-fg,#f87171)}
 .ks-transaction-compact-type-switcher>button.ks-transaction-type-business.ks-transaction-type-active{background:color-mix(in srgb,var(--ks-info,#38bdf8) 16%,transparent);color:var(--ks-info,#38bdf8)}
@@ -1049,7 +1049,7 @@ export default function TransactionForm(props: TransactionFormProps) {
                       <Show when={!fieldError("tin") && !isValidTin(props.payeeTin ?? "")}>
                         <p
                           data-testid="form-payee-tin-error"
-                          class="mt-1 text-[10px] text-[var(--ks-danger,#ef4444)]"
+                          class="mt-1 text-[10px] text-[var(--ks-danger-fg,#f87171)]"
                         >
                           A TIN has 9 digits, plus a 3 or 5 digit branch code.
                         </p>
