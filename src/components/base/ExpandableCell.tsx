@@ -6,7 +6,7 @@ import {
   Show,
   type JSX,
 } from "solid-js";
-import ChevronDown from "../../icons/chevron-down";
+import ChevronRight from "../../icons/chevron-right";
 import { injectCSS } from "../../utils/inject-css";
 
 const STYLE_ID = "ksui-expandable-cell-style";
@@ -22,7 +22,7 @@ const EXPANDABLE_CELL_CSS = `
 .ksui-expandable-caret:hover{color:var(--ks-fg,#ffffff);}
 .ksui-expandable-caret:focus-visible{outline:2px solid var(--ks-focus-ring,#c9a961);outline-offset:1px;}
 .ksui-expandable-caret-icon{display:inline-flex;transition:transform 0.15s ease;}
-.ksui-expandable-cell[data-expanded="true"] .ksui-expandable-caret-icon{transform:rotate(180deg);}
+.ksui-expandable-cell[data-expanded="true"] .ksui-expandable-caret-icon{transform:rotate(90deg);}
 @media (prefers-reduced-motion:reduce){.ksui-expandable-caret,.ksui-expandable-caret-icon{transition:none;}}
 .ksui-datatable-td:has(.ksui-expandable-cell){max-width:min(26rem,45vw);vertical-align:top;}
 .ksui-datatable-td:has(.ksui-expandable-cell[data-expanded="true"]){white-space:normal;word-break:break-word;}
@@ -58,7 +58,7 @@ function isOverflowing(el: HTMLElement | undefined): boolean {
 
 /**
  * Inline table cell that truncates long text when collapsed and expands downward
- * via a borderless clickable downward caret without firing row click handlers.
+ * via a borderless leading caret without firing row click handlers.
  */
 export default function ExpandableCell(props: ExpandableCellProps): JSX.Element {
   injectCSS(STYLE_ID, EXPANDABLE_CELL_CSS);
@@ -120,6 +120,21 @@ export default function ExpandableCell(props: ExpandableCellProps): JSX.Element 
       data-testid={props.testId ?? "expandable-cell"}
       data-expanded={expanded() ? "true" : "false"}
     >
+      <Show when={showCaret()}>
+        <button
+          type="button"
+          class="ksui-expandable-caret"
+          data-testid="expandable-cell-caret"
+          aria-expanded={expanded()}
+          aria-label={ariaLabel()}
+          onClick={toggle}
+          onKeyDown={handleKeyDown}
+        >
+          <span class="ksui-expandable-caret-icon" aria-hidden="true">
+            <ChevronRight size={14} />
+          </span>
+        </button>
+      </Show>
       <div class="ksui-expandable-content">
         <div ref={primaryRef} class="ksui-expandable-primary">
           <Show when={props.primary} fallback={props.text ?? ""}>
@@ -134,21 +149,6 @@ export default function ExpandableCell(props: ExpandableCellProps): JSX.Element 
           )}
         </Show>
       </div>
-      <Show when={showCaret()}>
-        <button
-          type="button"
-          class="ksui-expandable-caret"
-          data-testid="expandable-cell-caret"
-          aria-expanded={expanded()}
-          aria-label={ariaLabel()}
-          onClick={toggle}
-          onKeyDown={handleKeyDown}
-        >
-          <span class="ksui-expandable-caret-icon" aria-hidden="true">
-            <ChevronDown size={14} />
-          </span>
-        </button>
-      </Show>
     </div>
   );
 }
