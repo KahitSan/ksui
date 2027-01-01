@@ -36,6 +36,9 @@ describe("ExpandableCell", () => {
       ));
       const root = screen.getByTestId("expandable-cell");
       const caret = screen.getByTestId("expandable-cell-caret");
+      const primary = root.querySelector(".ksui-expandable-primary")!;
+      // Caret must precede primary text in DOM order (left of text).
+      expect(Boolean(caret.compareDocumentPosition(primary) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
       expect(root.getAttribute("data-expanded")).toBe("false");
       expect(caret.getAttribute("aria-expanded")).toBe("false");
       expect(caret.getAttribute("aria-label")).toBe("Expand details");

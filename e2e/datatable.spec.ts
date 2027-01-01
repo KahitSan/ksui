@@ -40,6 +40,12 @@ test.describe("DataTable", () => {
     await expect(caret).toBeVisible();
     await expect(shortCell.getByTestId("expandable-cell-caret")).toHaveCount(0);
 
+    const caretBox = await caret.boundingBox();
+    const textBox = await longCell.locator(".ksui-expandable-primary").boundingBox();
+    expect(caretBox).not.toBeNull();
+    expect(textBox).not.toBeNull();
+    expect(caretBox!.x).toBeLessThan(textBox!.x);
+
     await expect(longCell).toHaveAttribute("data-expanded", "false");
     const borderWidth = await caret.evaluate((el) => getComputedStyle(el).borderTopWidth);
     expect(borderWidth).toBe("0px");
@@ -48,6 +54,11 @@ test.describe("DataTable", () => {
     await expect(longCell).toHaveAttribute("data-expanded", "true");
     await expect(caret).toHaveAttribute("aria-expanded", "true");
     await expect(wrap.getByTestId("expandable-row-click")).toHaveText("none");
+
+    const rotated = await longCell
+      .locator(".ksui-expandable-caret-icon")
+      .evaluate((el) => getComputedStyle(el).transform);
+    expect(rotated).not.toBe("none");
 
     const whiteSpace = await longCell
       .locator(".ksui-expandable-primary")
