@@ -11,15 +11,26 @@ import DatePicker, { type DateRangeValue } from "./DatePicker";
 // onChange" — those are owned here.
 
 describe("DatePicker", () => {
+  const STABLE_YEAR = new Date().getFullYear();
+  const JUNE_15 = `${STABLE_YEAR}-06-15`;
+  const JUNE_20 = `${STABLE_YEAR}-06-20`;
+  const withStableClock = async <T,>(run: () => T | Promise<T>): Promise<T> => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${STABLE_YEAR}-03-01T08:00:00`));
+    try { return await run(); } finally { vi.useRealTimers(); }
+  };
+
   it("renders trigger with placeholder when no value is selected", () => {
     render(() => <DatePicker value={null} onChange={() => {}} />);
     expect(screen.getByText("Pick date")).toBeTruthy();
   });
 
-  it("renders trigger with the selected date", () => {
-    // Use a date far from today so formatDateDisplay renders "Jun 15" (not "Today")
-    render(() => <DatePicker value="2026-06-15" onChange={() => {}} />);
-    expect(screen.getByText("Jun 15")).toBeTruthy();
+  it("renders trigger with the selected date", async () => {
+    // Pin date away from June 15 so formatDateDisplay always renders "Jun 15"
+    await withStableClock(() => {
+      render(() => <DatePicker value={JUNE_15} onChange={() => {}} />);
+      expect(screen.getByText("Jun 15")).toBeTruthy();
+    });
   });
 
   describe("alwaysShowYear", () => {
@@ -77,30 +88,34 @@ describe("DatePicker", () => {
   });
 
   it("calls onChange when a day is clicked", async () => {
-    const onChange = vi.fn();
-    render(() => <DatePicker value="2026-06-15" onChange={onChange} />);
-    // Open the popover
-    await fireEvent.click(screen.getByText("Jun 15"));
-    // Find and click a day (20 is visible in the June 2026 grid)
-    const day20 = screen.getByText("20", { exact: true });
-    await fireEvent.click(day20);
-    expect(onChange).toHaveBeenCalledOnce();
-    expect(onChange).toHaveBeenCalledWith("2026-06-20");
+    await withStableClock(async () => {
+      const onChange = vi.fn();
+      render(() => <DatePicker value={JUNE_15} onChange={onChange} />);
+      // Open the popover
+      await fireEvent.click(screen.getByText("Jun 15"));
+      // Find and click a day (20 is visible in the June grid)
+      const day20 = screen.getByText("20", { exact: true });
+      await fireEvent.click(day20);
+      expect(onChange).toHaveBeenCalledOnce();
+      expect(onChange).toHaveBeenCalledWith(JUNE_20);
+    });
   });
 
   it("labels the trigger and calendar navigation", async () => {
-    render(() => <DatePicker ariaLabel="Paid date" value="2026-06-15" onChange={() => {}} />);
+    render(() => <DatePicker ariaLabel="Paid date" value={JUNE_15} onChange={() => {}} />);
     await fireEvent.click(screen.getByRole("button", { name: "Paid date" }));
     expect(screen.getByRole("button", { name: /Previous month from/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Next month from/ })).toBeTruthy();
   });
-  it("keeps the trigger and clear action keyboard reachable", () => {
-    render(() => <DatePicker value="2026-06-15" onChange={() => {}} />);
-    const trigger = screen.getByText("Jun 15").closest("button")!;
-    expect(trigger.tabIndex).toBe(0);
-    expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
-    const clear = screen.getByRole("button", { name: "Clear date" });
-    expect(clear.tabIndex).toBe(0);
+  it("keeps the trigger and clear action keyboard reachable", async () => {
+    await withStableClock(() => {
+      render(() => <DatePicker value={JUNE_15} onChange={() => {}} />);
+      const trigger = screen.getByText("Jun 15").closest("button")!;
+      expect(trigger.tabIndex).toBe(0);
+      expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
+      const clear = screen.getByRole("button", { name: "Clear date" });
+      expect(clear.tabIndex).toBe(0);
+    });
   });
   it("opens from native keyboard activation", async () => {
     render(() => <DatePicker value={null} onChange={() => {}} />);
@@ -120,18 +135,20 @@ describe("DatePicker", () => {
   // top-layer-promoted panel keeps intercepting clicks meant for whatever's
   // underneath (e.g. a modal's submit button) after the user is done with it.
   it("closes the popover and refocuses the trigger after a day is clicked", async () => {
-    const onChange = vi.fn();
-    render(() => <DatePicker value="2026-06-15" onChange={onChange} />);
-    const trigger = screen.getByText("Jun 15").closest("button")!;
-    await fireEvent.click(trigger);
-    expect(screen.getByTestId("datepicker-popover")).toBeTruthy();
+    await withStableClock(async () => {
+      const onChange = vi.fn();
+      render(() => <DatePicker value={JUNE_15} onChange={onChange} />);
+      const trigger = screen.getByText("Jun 15").closest("button")!;
+      await fireEvent.click(trigger);
+      expect(screen.getByTestId("datepicker-popover")).toBeTruthy();
 
-    const day20 = screen.getByText("20", { exact: true });
-    await fireEvent.click(day20);
+      const day20 = screen.getByText("20", { exact: true });
+      await fireEvent.click(day20);
 
-    expect(onChange).toHaveBeenCalledWith("2026-06-20");
-    expect(screen.queryByTestId("datepicker-popover")).toBeNull();
-    expect(document.activeElement).toBe(trigger);
+      expect(onChange).toHaveBeenCalledWith(JUNE_20);
+      expect(screen.queryByTestId("datepicker-popover")).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    });
   });
 
   it("closes the popover after a quick-pick button is clicked", async () => {
