@@ -114,4 +114,63 @@ describe("AccountAvatar (KS-672)", () => {
     const img = screen.getByTestId("account-avatar-0").querySelector("img")!;
     expect(decodeURIComponent(img.getAttribute("src")!)).toContain(">LM<");
   });
+
+  it("accepts same-origin and opaque stub blob: URLs for user variant image", () => {
+    const sameOriginBlob = `blob:${window.location.origin}/account-picture-2`;
+    render(() => (
+      <>
+        <AccountAvatar
+          account={{ id: 2, type: "user", name: "Sample bank", image: sameOriginBlob }}
+          size={24}
+        />
+        <AccountAvatar
+          account={{ id: 3, type: "user", name: "Stub bank", image: "blob:sample-1" }}
+          size={24}
+        />
+      </>
+    ));
+
+    expect(screen.getByTestId("account-avatar-2").querySelector("img")!.getAttribute("src")).toBe(
+      sameOriginBlob,
+    );
+    expect(screen.getByTestId("account-avatar-3").querySelector("img")!.getAttribute("src")).toBe(
+      "blob:sample-1",
+    );
+  });
+
+  it("rejects cross-origin and nested-scheme blob: URLs for user variant image", () => {
+    render(() => (
+      <>
+        <AccountAvatar
+          account={{
+            id: 4,
+            type: "user",
+            name: "Cross Origin",
+            image: "blob:https://evil.example.com/uuid",
+          }}
+          size={24}
+        />
+        <AccountAvatar
+          account={{
+            id: 5,
+            type: "user",
+            name: "Nested Scheme",
+            image: "blob:javascript:alert(1)",
+          }}
+          size={24}
+        />
+      </>
+    ));
+
+    expect(
+      decodeURIComponent(
+        screen.getByTestId("account-avatar-4").querySelector("img")!.getAttribute("src")!,
+      ),
+    ).toContain(">CO<");
+    expect(
+      decodeURIComponent(
+        screen.getByTestId("account-avatar-5").querySelector("img")!.getAttribute("src")!,
+      ),
+    ).toContain(">NS<");
+  });
 });

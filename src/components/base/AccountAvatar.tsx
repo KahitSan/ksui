@@ -55,6 +55,31 @@ function loadAccountLogoObjectUrl(src: string, wsId: number | string | null): Pr
   return task;
 }
 
+function isSafeBlobImageUrl(raw: string | null | undefined): string {
+  if (!raw) return "";
+  const trimmed = raw.trim();
+  if (!trimmed.toLowerCase().startsWith("blob:")) return "";
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "blob:") return "";
+    if (parsed.origin === "null") {
+      // Allow opaque test stubs like "blob:sample-1" while rejecting nested schemes like "blob:javascript:...".
+      return !trimmed.slice(5).includes(":") ? trimmed : "";
+    }
+    if (
+      typeof window !== "undefined" &&
+      window.location?.origin &&
+      window.location.origin !== "null" &&
+      parsed.origin !== window.location.origin
+    ) {
+      return "";
+    }
+    return trimmed;
+  } catch {
+    return "";
+  }
+}
+
 /** Clear cached account logo object URLs (intended for tests). */
 export function resetAccountLogoCache(): void {
   for (const url of logoObjectUrlCache.values()) {
@@ -181,9 +206,9 @@ export default function AccountAvatar(props: AccountAvatarProps) {
     ),
   );
 
-  // USER source: profile photo (validated URL), else the initial-on-color circle.
+  // USER source: profile photo (validated URL or same-origin blob:), else the initial-on-color circle.
   const userImgSrc = () => {
-    const safeImage = buildLogoSrc(props.account.image);
+    const safeImage = buildLogoSrc(props.account.image) || isSafeBlobImageUrl(props.account.image);
     if (safeImage) return safeImage;
     const safeLink = buildLogoSrc(props.account.s3_link);
     if (safeLink) return safeLink;
