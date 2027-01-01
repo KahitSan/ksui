@@ -32,6 +32,52 @@ test.describe("Modal", () => {
     await page.getByTestId("modal-close").click();
     await expect(page.getByTestId("modal-content")).not.toBeVisible();
   });
+
+  test("restores focus to trigger on Escape and close button", async ({ page }) => {
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("modal-open")).toBeFocused();
+
+    await page.getByTestId("modal-open").click();
+    await expect(page.getByTestId("modal-content")).toBeVisible();
+    await page.getByTestId("modal-close").click();
+    await expect(page.getByTestId("modal-open")).toBeFocused();
+  });
+});
+
+test.describe("Modal focus restoration and info tooltip", () => {
+  test("does not auto-open header info tooltip on open and shows it on hover or keyboard Tab", async ({ page }) => {
+    await page.goto("/");
+    const trigger = page.getByTestId("info-tooltip-modal-open");
+    await trigger.focus();
+    await trigger.click();
+
+    const tooltip = page.getByRole("tooltip");
+    await expect(page.getByTestId("info-tooltip-btn")).not.toBeFocused();
+    await expect(tooltip).toHaveCSS("opacity", "0");
+
+    await page.getByTestId("info-tooltip-btn").hover();
+    await expect(tooltip).toHaveCSS("opacity", "1");
+
+    await page.mouse.move(0, 0);
+    await expect(tooltip).toHaveCSS("opacity", "0");
+
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+  });
+
+  test("restores focus to trigger inside underlying modal when nested modal closes", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("nested-modal-open").click();
+    const innerTrigger = page.getByTestId("nested-inner-open");
+    await expect(innerTrigger).toBeVisible();
+    await innerTrigger.focus();
+    await innerTrigger.click();
+    await expect(page.getByTestId("nested-inner-content")).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("nested-inner-content")).not.toBeVisible();
+    await expect(innerTrigger).toBeFocused();
+  });
 });
 
 test.describe("Structured Modal spacing and scroll", () => {

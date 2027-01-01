@@ -1,4 +1,11 @@
 import { createUniqueId, type JSX } from "solid-js";
+import { injectCSS } from "../../utils/inject-css";
+
+const STYLE_ID = "ksui-tooltip-style";
+const STYLE_CSS = `
+.ksui-tooltip-bubble{opacity:0;}
+.ksui-tooltip-wrap:hover>.ksui-tooltip-bubble,.ksui-tooltip-wrap:has(:focus-visible)>.ksui-tooltip-bubble{opacity:1;}
+`;
 
 interface TooltipProps {
   /** Text or JSX to show inside the tooltip bubble. */
@@ -49,12 +56,13 @@ interface TooltipProps {
 //     specific cases that need it. See issue 627 for the broader sweep that
 //     introduces a directive-based wiring API.
 export default function Tooltip(props: TooltipProps): JSX.Element {
+  injectCSS(STYLE_ID, STYLE_CSS);
   const tooltipId = props.id ?? createUniqueId();
   const placement = () => props.placement ?? "top";
   const align = () => props.align ?? "center";
   return (
     <span
-      class={`relative inline-flex group/tt ${props.class ?? ""}`}
+      class={`ksui-tooltip-wrap relative inline-flex group/tt ${props.class ?? ""}`}
       data-tooltip-wrap
       aria-describedby={tooltipId}
     >
@@ -62,7 +70,7 @@ export default function Tooltip(props: TooltipProps): JSX.Element {
       <span
         role="tooltip"
         id={tooltipId}
-        class={`pointer-events-none absolute px-2 py-1 rounded-md bg-[var(--ks-overlay-surface,#18181b)] border border-[color-mix(in_srgb,var(--ks-border-strong,#3f3f46)_80%,transparent)] text-[11px] text-[var(--ks-fg,#ffffff)] opacity-0 group-hover/tt:opacity-100 group-focus-within/tt:opacity-100 transition-opacity duration-150 delay-150 z-50 shadow-lg ${
+        class={`ksui-tooltip-bubble pointer-events-none absolute px-2 py-1 rounded-md bg-[var(--ks-overlay-surface,#18181b)] border border-[color-mix(in_srgb,var(--ks-border-strong,#3f3f46)_80%,transparent)] text-[11px] text-[var(--ks-fg,#ffffff)] transition-opacity duration-150 delay-150 z-50 shadow-lg ${
           align() === "start" ? "left-0" : "left-1/2 -translate-x-1/2"
         } ${props.wrap ? "whitespace-normal w-max max-w-[260px]" : "whitespace-nowrap"} ${
           placement() === "bottom" ? "top-full mt-1" : "bottom-full mb-1"

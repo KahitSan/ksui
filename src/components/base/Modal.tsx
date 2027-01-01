@@ -17,7 +17,7 @@
 
 import { JSX, Suspense, onCleanup, onMount, splitProps } from "solid-js";
 import { Portal } from "solid-js/web";
-import { autoFocusOnMount, lockPullToRefresh, unlockPullToRefresh, useFocusTrap } from "../../utils/dom";
+import { lockPullToRefresh, unlockPullToRefresh, useFocusTrap } from "../../utils/dom";
 import { injectCSS } from "../../utils/inject-css";
 import { ModalLayerProvider } from "../../utils/modal-layer";
 
@@ -40,15 +40,15 @@ const STYLE_ID = "ksui-modal-style";
 // the old --ksui-modal-* name as the live read-point, per §1.4's direction,
 // now falling through to the new token before the dark literal.
 const STYLE_CSS = `
-.ksui-modal-dialog{position:fixed;inset:0;z-index:50;background:transparent;color:var(--ks-fg,#ffffff);padding:0;margin:0;max-width:none;max-height:none;width:100vw;height:100vh;border:0;}
+.ksui-modal-dialog{box-sizing:border-box;position:fixed;inset:0;z-index:50;background:transparent;color:var(--ks-fg,#ffffff);padding:0;margin:0;max-width:none;max-height:none;width:100vw;height:100vh;border:0;}
 .ksui-modal-dialog[open]{display:flex;align-items:center;justify-content:center;padding:1rem;}
 .ksui-modal-dialog::backdrop{background:var(--ks-overlay, rgba(0,0,0,0.7));backdrop-filter:blur(4px);}
 .ksui-modal-sheet-overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;color:var(--ks-fg,#ffffff);}
 @media (min-width:640px){.ksui-modal-sheet-overlay{align-items:center;padding:1rem;}}
 .ksui-modal-sheet-backdrop{position:absolute;inset:0;background:var(--ks-overlay, rgba(0,0,0,0.7));backdrop-filter:blur(6px);}
-.ksui-modal-card{position:relative;z-index:10;width:100%;display:flex;flex-direction:column;background:var(--ksui-modal-bg,var(--ks-overlay-surface,#18181b));color:var(--ksui-modal-fg,inherit);border:1px solid var(--ksui-modal-border,var(--ks-border-strong,#3f3f46));border-radius:0.75rem;padding:1rem;box-shadow:0 25px 50px -12px rgba(0,0,0,0.6);max-height:90vh;overflow-x:hidden;overflow-y:auto;}
+.ksui-modal-card{position:relative;z-index:10;width:100%;display:flex;flex-direction:column;background:var(--ksui-modal-bg,var(--ks-overlay-surface,#18181b));color:var(--ksui-modal-fg,inherit);border:1px solid var(--ksui-modal-border,var(--ks-border-strong,#3f3f46));border-radius:0.75rem;padding:1rem;box-shadow:0 25px 50px -12px rgba(0,0,0,0.6);max-height:90vh;overflow-x:hidden;overflow-y:auto;outline:none;}
 .ksui-modal-card.danger{border-color:var(--ksui-modal-border-danger,rgba(239,68,68,0.3));}
-.ksui-modal-sheet-card{position:relative;z-index:10;width:100%;background:var(--ksui-modal-bg,var(--ks-overlay-surface,#18181b));color:var(--ksui-modal-fg,inherit);border:1px solid var(--ksui-modal-border,var(--ks-border-strong,#3f3f46));box-shadow:0 25px 50px -12px rgba(0,0,0,0.6);max-height:92vh;overflow:hidden;overscroll-behavior:contain;}
+.ksui-modal-sheet-card{position:relative;z-index:10;width:100%;background:var(--ksui-modal-bg,var(--ks-overlay-surface,#18181b));color:var(--ksui-modal-fg,inherit);border:1px solid var(--ksui-modal-border,var(--ks-border-strong,#3f3f46));box-shadow:0 25px 50px -12px rgba(0,0,0,0.6);max-height:92vh;overflow:hidden;overscroll-behavior:contain;outline:none;}
 .ksui-modal-sheet-card.danger{border-color:var(--ksui-modal-border-danger,rgba(239,68,68,0.3));}
 @media (min-width:640px){.ksui-modal-sheet-card{width:auto;border-radius:0.75rem;max-height:88vh;}}
 .ksui-modal-card.ksui-modal-card--flush,.ksui-modal-card:has(.ksui-modal-body),.ksui-modal-card:has(.ksui-modal-footer){padding:0;overflow:hidden;}
@@ -157,8 +157,70 @@ export function Modal(props: ModalProps): JSX.Element {
   return DialogModal(local);
 }
 
+const FOCUSABLE_SELECTOR =
+  'input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
+const TEXT_INPUT_SELECTOR =
+  'input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled])';
+
+function captureActiveElement(): HTMLElement | null {
+  if (typeof document === "undefined") return null;
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && active !== document.body && active !== document.documentElement) {
+    return active;
+  }
+  return null;
+}
+
+function restoreFocus(el: HTMLElement | null): void {
+  if (!el || !el.isConnected || typeof el.focus !== "function") return;
+  try {
+    el.focus();
+  } catch {
+    // Element may have become hidden or unfocusable while the modal was open.
+  }
+}
+
+/**
+ * Move initial modal focus to `[data-autofocus]`, the first form control
+ * inside `.ksui-modal-body` (or the card), or the card container (`tabIndex=-1`).
+ * Never auto-focus header buttons (info tooltips or close X) on open.
+ */
+function focusInitialModalTarget(card: HTMLElement): void {
+  const marker = card.querySelector<HTMLElement>("[data-autofocus]");
+  if (marker) {
+    if (marker.matches(FOCUSABLE_SELECTOR)) {
+      marker.focus();
+      return;
+    }
+    const inner = marker.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+    if (inner) {
+      inner.focus();
+      return;
+    }
+  }
+  const body = card.querySelector<HTMLElement>(".ksui-modal-body");
+  const input =
+    body?.querySelector<HTMLElement>(TEXT_INPUT_SELECTOR) ??
+    card.querySelector<HTMLElement>(TEXT_INPUT_SELECTOR);
+  if (input) {
+    input.focus();
+    return;
+  }
+  card.focus({ preventScroll: true });
+}
+
+function isModalDialog(el: HTMLDialogElement): boolean {
+  try {
+    return el.matches(":modal");
+  } catch {
+    return true;
+  }
+}
+
 function DialogModal(local: LocalProps): JSX.Element {
   let dialogEl: HTMLDialogElement | undefined;
+  let cardEl: HTMLDivElement | undefined;
+  let previouslyFocused: HTMLElement | null = captureActiveElement();
 
   lockPullToRefresh();
   onCleanup(unlockPullToRefresh);
@@ -166,19 +228,24 @@ function DialogModal(local: LocalProps): JSX.Element {
   onMount(() => {
     if (!dialogEl) return;
     if (!dialogEl.open) {
+      // Snapshot right before showModal() so native focus transfer never hides the real trigger.
+      previouslyFocused = captureActiveElement() ?? previouslyFocused;
       try {
         dialogEl.showModal();
       } catch {
         // showModal throws if already open or detached; harmless to ignore.
       }
     }
+    if (cardEl) focusInitialModalTarget(cardEl);
   });
 
   onCleanup(() => {
     if (dialogEl?.open) dialogEl.close();
+    const triggerToRestore = previouslyFocused;
+    previouslyFocused = null;
     queueMicrotask(() => {
       for (const el of document.querySelectorAll<HTMLDialogElement>("dialog[open]")) {
-        if (el !== dialogEl && el.isConnected && !el.matches(":modal")) {
+        if (el !== dialogEl && el.isConnected && !isModalDialog(el)) {
           try {
             el.close();
             el.showModal();
@@ -187,6 +254,8 @@ function DialogModal(local: LocalProps): JSX.Element {
           }
         }
       }
+      // Restore after close() and top-layer re-promotion lift inertness on the trigger.
+      restoreFocus(triggerToRestore);
     });
   });
 
@@ -213,9 +282,10 @@ function DialogModal(local: LocalProps): JSX.Element {
       >
         <div
           ref={(el) => {
-            autoFocusOnMount(el);
+            cardEl = el;
             onCleanup(useFocusTrap(el));
           }}
+          tabIndex={-1}
           class={`ksui-modal-card${local.tone === "danger" ? " danger" : ""}${local.padding === "none" ? " ksui-modal-card--flush" : ""}`}
           style={{ "max-width": SIZE_MAX_WIDTH[local.size ?? "lg"] }}
         >
@@ -251,9 +321,21 @@ function openModalDialogs(): HTMLDialogElement[] {
 
 function SheetModal(local: LocalProps, size?: ModalSize): JSX.Element {
   let overlayEl: HTMLDivElement | undefined;
+  let cardEl: HTMLDivElement | undefined;
+  let previouslyFocused: HTMLElement | null = captureActiveElement();
 
   lockPullToRefresh();
   onCleanup(unlockPullToRefresh);
+
+  onMount(() => {
+    if (cardEl) focusInitialModalTarget(cardEl);
+  });
+
+  onCleanup(() => {
+    const triggerToRestore = previouslyFocused;
+    previouslyFocused = null;
+    queueMicrotask(() => restoreFocus(triggerToRestore));
+  });
 
   const handleKey = (e: KeyboardEvent) => {
     if (e.key !== "Escape" || e.defaultPrevented) return;
@@ -284,9 +366,10 @@ function SheetModal(local: LocalProps, size?: ModalSize): JSX.Element {
         <div class="ksui-modal-sheet-backdrop" onClick={handleBackdropClick} />
         <div
           ref={(el) => {
-            autoFocusOnMount(el);
+            cardEl = el;
             onCleanup(useFocusTrap(el));
           }}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label={local.ariaLabel}
