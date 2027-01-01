@@ -51,6 +51,7 @@ import DatePicker from "./DatePicker";
 import EmptyState from "./EmptyState";
 import ExpandableCell from "./ExpandableCell";
 import { Select } from "./Select";
+import { formatLoadError } from "../../utils/load-error";
 import { ensureDataTableStyle } from "./datatable-styles";
 
 // ---------------------------------------------------------------------------
@@ -314,10 +315,12 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
   const [totalRecords, setTotalRecords] = createSignal(0);
   const [loading, setLoading] = createSignal(false);
   const [initialized, setInitialized] = createSignal(false);
+  const [fetchError, setFetchError] = createSignal<string | null>(null);
 
   // ---- Server-side fetching ----
 
   let debounceTimer: ReturnType<typeof setTimeout>;
+  let paginatedReqSeq = 0;
   // (page, epoch) tuples this DataTable has already started a fetch for in
   // loadMore mode. A second effect run with the same key skips entirely so
   // the chunk is never appended twice. Reset on every resetLoadMore() call.
@@ -390,6 +393,8 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
     const lm = loadMoreMode();
     const page = currentPage();
     const epoch = loadEpoch();
+    const seq = !lm ? ++paginatedReqSeq : 0;
+    const isStale = () => (lm ? epoch !== untrack(loadEpoch) : seq !== paginatedReqSeq);
     const params: FetchParams = {
       page,
       limit,
@@ -407,14 +412,12 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
       processedFetchKeys.add(key);
     }
 
+    setFetchError(null);
     setLoading(true);
     fn(params)
       .then((result) => {
-        // In loadMore mode, drop a stale response if the user has reset
-        // (search/sort/filter) while this fetch was in flight.
-        if (lm && epoch !== loadEpoch()) {
-          return;
-        }
+        // Drop stale out-of-order responses in both paginated and loadMore modes.
+        if (isStale()) return;
         if (lm && page > 1) {
           // Append next chunk
           setTableData((prev) => [...(prev as T[]), ...(result.data as T[])] as T[]);
@@ -430,24 +433,36 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
             setPendingLoadTargetBump(false);
           }
         }
+        setFetchError(null);
         setInitialized(true);
         props.onDataChange?.(result.data);
       })
       .catch((err) => {
+        if (isStale()) return;
         console.error("[DataTable] fetch error:", err);
-        if (!lm || page === 1) {
-          setTableData([]);
-          setTotalRecords(0);
+        const message = formatLoadError(err) || "Could not refresh data. Try again.";
+        setFetchError(message);
+        if (!lm) {
+          // Preserve previously loaded rows on refresh failure.
+          if (!untrack(initialized)) {
+            setInitialized(true);
+          }
+          return;
+        }
+        if (page === 1) {
+          if (!untrack(initialized)) {
+            setInitialized(true);
+          }
           return;
         }
         // page > 1 failure in loadMore mode: rewind so a retry can re-fetch
         // the same page.
-        if (epoch === loadEpoch()) {
-          processedFetchKeys.delete(`${page}:${epoch}`);
-          setCurrentPage((p) => (p > 1 ? p - 1 : p));
-        }
+        processedFetchKeys.delete(`${page}:${epoch}`);
+        setCurrentPage((p) => (p > 1 ? p - 1 : p));
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!isStale()) setLoading(false);
+      });
   });
 
   // ---- Auto-load (loadMore mode) ----
@@ -738,10 +753,32 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
         </div>
       </Show>
 
+      {/* Non-blocking inline retry banner on refresh failure */}
+      <Show when={fetchError()}>
+        {(msg) => (
+          <div
+            role="alert"
+            data-testid="datatable-error-banner"
+            class="ksui-datatable-error-banner"
+          >
+            <span class="ksui-datatable-error-text">{msg()}</span>
+            <button
+              type="button"
+              data-testid="datatable-retry-btn"
+              class="ksui-datatable-retry-btn"
+              onClick={() => triggerFetch()}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+      </Show>
+
       {/* Table */}
       <div
         class="ksui-datatable-scroll"
-        style={{ opacity: loading() && initialized() ? 0.5 : 1 }}
+        aria-busy={loading() && initialized() ? "true" : undefined}
+        style={{ opacity: loading() && initialized() ? 0.65 : 1 }}
       >
         <table class="ksui-datatable-table">
           <thead class="ksui-datatable-thead">
@@ -887,7 +924,7 @@ export function DataTable<T extends DataTableRow>(props: DataTableProps<T>): JSX
               onClick={handleShowMore}
               class="ksui-datatable-showmore"
             >
-              {loading() ? "Loading..." : "Show more"}
+              {loading() ? "Fetching" : "Show more"}
             </button>
           </Show>
         </div>

@@ -568,4 +568,64 @@ describe("ResourcePage canonical modal anatomy", () => {
     expect(footer.querySelector("button[aria-label='Edit']")).not.toBeNull();
     await checkPattern(document.body, "dialog");
   });
+
+  it("aborts and discards slow openDetail response for Record A when Record B opens afterward", async () => {
+    const rowA = { id: 1, name: "Alpha Record", code: "A", status: "active" };
+    const rowB = { id: 2, name: "Beta Record", code: "B", status: "active" };
+    let resolveA!: (r: Response) => void;
+    let resolveB!: (r: Response) => void;
+    let signalA: AbortSignal | undefined;
+
+    const fetchImpl = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/1")) {
+        signalA = init?.signal ?? undefined;
+        return new Promise<Response>((res) => {
+          resolveA = res;
+        });
+      }
+      if (url.endsWith("/2")) {
+        return new Promise<Response>((res) => {
+          resolveB = res;
+        });
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ data: [rowA, rowB], total: 2 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    }) as unknown as typeof fetch;
+
+    render(() => <ResourcePage spec={SPEC} host={host(() => true)} fetchImpl={fetchImpl} />);
+    await screen.findByText("Alpha Record");
+
+    await fireEvent.click(screen.getByText("Alpha Record"));
+    await fireEvent.click(screen.getByLabelText("Close"));
+    await fireEvent.click(screen.getByText("Beta Record"));
+
+    expect(signalA?.aborted).toBe(true);
+
+    resolveB(
+      new Response(JSON.stringify(rowB), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    await vi.waitFor(() => {
+      expect(screen.getByTestId("resources-detail-modal").textContent).toContain("Beta Record");
+    });
+
+    resolveA(
+      new Response(JSON.stringify(rowA), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(screen.getByTestId("resources-detail-modal").textContent).toContain("Beta Record");
+    expect(screen.getByTestId("resources-detail-modal").textContent).not.toContain("Alpha Record");
+  });
 });

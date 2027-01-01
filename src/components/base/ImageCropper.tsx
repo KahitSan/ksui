@@ -241,8 +241,15 @@ export default function ImageCropper(props: ImageCropperProps) {
           )}
         </Show>
         <Show when={!image() && !loadError()}>
-          <div class="w-[320px] h-[240px] flex items-center justify-center text-xs text-[var(--ks-fg-subtle,#71717a)] border border-[var(--ks-border-strong,#3f3f46)] rounded-lg">
-            Loading…
+          <div
+            role="status"
+            aria-busy="true"
+            aria-label="Loading"
+            data-testid="image-cropper-skeleton"
+            class="w-[320px] h-[240px] flex flex-col items-center justify-center gap-2 border border-[var(--ks-border-strong,#3f3f46)] rounded-lg p-6"
+          >
+            <div class="h-3 w-3/4 rounded bg-[var(--ks-surface-raised,#1a1a1a)] animate-pulse motion-reduce:animate-none" />
+            <div class="h-2.5 w-1/2 rounded bg-[var(--ks-surface-raised,#1a1a1a)] animate-pulse motion-reduce:animate-none" />
           </div>
         </Show>
       </div>

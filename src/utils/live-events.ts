@@ -128,8 +128,8 @@ function readMaybeAccessor<T>(value: Accessor<T> | T): T {
 }
 
 export interface UseLiveEventsOptions {
-  /** SSE endpoint URL. Defaults to "/api/events". */
-  url?: string;
+  /** Reactive SSE endpoint URL accessor (plain string deprecated). Defaults to "/api/events". */
+  url?: Accessor<string> | string;
   /** Optional active tenant filter; ignores events carrying a different workspaceId. */
   workspaceId?: Accessor<string | number | null | undefined> | string | number | null;
   /** Toggle subscription reactively. Defaults to true. */
@@ -148,11 +148,11 @@ export interface LiveEventsHandle {
 
 /**
  * Subscribe to the shared tab-level EventSource for live invalidation events.
- * Automatically tracks reference counts and closes the stream when unused.
+ * Automatically tracks reference counts, switches streams when a reactive URL
+ * changes, and closes the stream when unused.
  */
 export function useLiveEvents(options: UseLiveEventsOptions = {}): LiveEventsHandle {
   const [connected, setConnected] = createSignal(false);
-  const url = options.url ?? DEFAULT_LIVE_EVENTS_URL;
 
   createEffect(() => {
     const enabled = options.enabled === undefined ? true : readMaybeAccessor(options.enabled);
@@ -161,6 +161,8 @@ export function useLiveEvents(options: UseLiveEventsOptions = {}): LiveEventsHan
       return;
     }
 
+    const url =
+      options.url === undefined ? DEFAULT_LIVE_EVENTS_URL : readMaybeAccessor(options.url);
     const conn = getOrCreateConnection(url);
     const sub: Subscriber = {
       onEvent: (event) => {
@@ -212,8 +214,8 @@ export interface UseLiveResourceOptions {
   resource: string | readonly string[];
   /** Called once per debounced burst, reconnect hello, or browser online event. */
   onReload: (reason: LiveReloadReason, event?: LiveEvent) => void;
-  /** SSE endpoint URL. Defaults to "/api/events". */
-  url?: string;
+  /** Reactive SSE endpoint URL accessor (plain string deprecated). Defaults to "/api/events". */
+  url?: Accessor<string> | string;
   /** Optional active tenant filter; ignores events carrying a different workspaceId. */
   workspaceId?: Accessor<string | number | null | undefined> | string | number | null;
   /** Toggle subscription reactively. Defaults to true. */

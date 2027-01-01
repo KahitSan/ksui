@@ -64,6 +64,11 @@ const DATATABLE_CSS = `
 .ksui-datatable-pager-num-active{background-color:var(--ksui-dt-accent-bg,color-mix(in srgb, var(--ks-accent, #fbbf24) 20%, transparent));font-weight:500;color:var(--ksui-dt-accent,var(--ks-accent,#fbbf24));}
 .ksui-datatable-pager-num-active:hover{background-color:var(--ksui-dt-accent-bg,color-mix(in srgb, var(--ks-accent, #fbbf24) 20%, transparent));color:var(--ksui-dt-accent,var(--ks-accent,#fbbf24));}
 .ksui-datatable-pager-ellipsis{padding:0 0.375rem;font-size:0.75rem;color:var(--ksui-dt-faint,var(--ks-fg-subtle,#71717a));}
+.ksui-datatable-error-banner{display:flex;align-items:center;justify-content:space-between;gap:0.75rem;padding:0.5rem 0.875rem;border-bottom:1px solid var(--ks-danger-border,color-mix(in srgb,var(--ks-danger,#ef4444) 30%,transparent));background:var(--ks-danger-bg,rgba(239,68,68,0.12));color:var(--ks-danger-fg,#f87171);font-size:0.75rem;line-height:1rem;}
+.ksui-datatable-error-text{min-width:0;flex:1 1 auto;}
+.ksui-datatable-retry-btn{flex:none;border:0;background:transparent;padding:0.125rem 0.375rem;border-radius:0.25rem;font-size:0.75rem;font-weight:600;color:var(--ks-danger-fg,#f87171);cursor:pointer;text-decoration:underline;text-underline-offset:2px;}
+.ksui-datatable-retry-btn:hover{background:color-mix(in srgb,var(--ks-danger,#ef4444) 14%,transparent);}
+.ksui-datatable-retry-btn:focus-visible{outline:2px solid var(--ks-focus-ring,#c9a961);outline-offset:1px;}
 `;
 
 export function ensureDataTableStyle(): void {
