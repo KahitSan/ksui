@@ -19,19 +19,44 @@
 // with the `variant` prop. Both paths render their image through the same
 // <img> so chip sizing is identical regardless of source.
 
-import { createEffect, createSignal, on, Show } from "solid-js";
+import { createEffect, createSignal, on, onCleanup, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { getAccountIcon } from "../../utils/account-icons";
 import { buildAccountLogoSrc, buildLogoSrc } from "../../utils/account-logo-url";
 import { getActiveWorkspaceId } from "../../utils/integration";
 
+const LOGO_NEGATIVE_CACHE_TTL_MS = 60_000;
+const NEGATIVE_CACHE_STATUSES = new Set([404, 410]);
+
 const logoObjectUrlCache = new Map<string, string>();
+const logoNegativeCache = new Map<string, number>();
 const logoInFlight = new Map<string, Promise<string | null>>();
 
-function loadAccountLogoObjectUrl(src: string, wsId: number | string | null): Promise<string | null> {
-  const key = `${wsId ?? ""}:${src}`;
+function logoCacheKey(
+  wsId: number | string | null,
+  accountId: number | string,
+  src: string,
+): string {
+  return `${wsId ?? ""}:${String(accountId)}:${src}`;
+}
+
+function isNegativeCached(key: string): boolean {
+  const expiresAt = logoNegativeCache.get(key);
+  if (expiresAt === undefined) return false;
+  if (expiresAt > Date.now()) return true;
+  logoNegativeCache.delete(key);
+  return false;
+}
+
+function loadAccountLogoObjectUrl(
+  src: string,
+  wsId: number | string | null,
+  accountId: number | string,
+): Promise<string | null> {
+  const key = logoCacheKey(wsId, accountId, src);
   const cached = logoObjectUrlCache.get(key);
   if (cached) return Promise.resolve(cached);
+  if (isNegativeCached(key)) return Promise.resolve(null);
   const pending = logoInFlight.get(key);
   if (pending) return pending;
 
@@ -40,10 +65,16 @@ function loadAccountLogoObjectUrl(src: string, wsId: number | string | null): Pr
 
   const task = fetch(src, { credentials: "include", headers })
     .then(async (res) => {
-      if (!res.ok) return null;
+      if (!res.ok) {
+        if (NEGATIVE_CACHE_STATUSES.has(res.status)) {
+          logoNegativeCache.set(key, Date.now() + LOGO_NEGATIVE_CACHE_TTL_MS);
+        }
+        return null;
+      }
       const blob = await res.blob();
       if (typeof URL.createObjectURL !== "function") return null;
       const objectUrl = URL.createObjectURL(blob);
+      logoNegativeCache.delete(key);
       logoObjectUrlCache.set(key, objectUrl);
       return objectUrl;
     })
@@ -80,13 +111,38 @@ function isSafeBlobImageUrl(raw: string | null | undefined): string {
   }
 }
 
-/** Clear cached account logo object URLs (intended for tests). */
-export function resetAccountLogoCache(): void {
-  for (const url of logoObjectUrlCache.values()) {
-    if (typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(url);
+/**
+ * Invalidate cached account logo object URLs and negative-cache entries.
+ * Pass `accountId` after an upload/delete to clear only that account; omit to clear all.
+ */
+export function clearAccountLogoCache(accountId?: number | string): void {
+  if (accountId == null) {
+    for (const url of logoObjectUrlCache.values()) {
+      if (typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(url);
+    }
+    logoObjectUrlCache.clear();
+    logoNegativeCache.clear();
+    logoInFlight.clear();
+    return;
   }
-  logoObjectUrlCache.clear();
-  logoInFlight.clear();
+  const needle = `:${String(accountId)}:`;
+  for (const [key, url] of logoObjectUrlCache.entries()) {
+    if (key.includes(needle)) {
+      if (typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(url);
+      logoObjectUrlCache.delete(key);
+    }
+  }
+  for (const key of logoNegativeCache.keys()) {
+    if (key.includes(needle)) logoNegativeCache.delete(key);
+  }
+  for (const key of logoInFlight.keys()) {
+    if (key.includes(needle)) logoInFlight.delete(key);
+  }
+}
+
+/** Clear cached account logo object URLs and negative-cache entries (intended for tests). */
+export function resetAccountLogoCache(): void {
+  clearAccountLogoCache();
 }
 
 // Shared 16-color palette and initials algorithm. Keep in lockstep with
@@ -179,29 +235,38 @@ export default function AccountAvatar(props: AccountAvatarProps) {
   createEffect(
     on(
       () => [props.account.id, props.account.hasLogo, props.account.s3_link, getActiveWorkspaceId()],
-      ([, , , wsId]) => {
+      ([accountId, , , wsId]) => {
         setLogoFailed(false);
         const src = accountLogoSrc();
         if (!src || isUser()) {
           setLogoBlobUrl(null);
           return;
         }
-        const key = `${wsId ?? ""}:${src}`;
+        const key = logoCacheKey(wsId as number | string | null, accountId as number | string, src);
         const cached = logoObjectUrlCache.get(key);
         if (cached) {
           setLogoBlobUrl(cached);
           return;
         }
+        if (isNegativeCached(key)) {
+          setLogoBlobUrl(null);
+          setLogoFailed(true);
+          return;
+        }
         setLogoBlobUrl(null);
         let cancelled = false;
-        void loadAccountLogoObjectUrl(src, wsId as number | string | null).then((url) => {
+        onCleanup(() => {
+          cancelled = true;
+        });
+        void loadAccountLogoObjectUrl(
+          src,
+          wsId as number | string | null,
+          accountId as number | string,
+        ).then((url) => {
           if (cancelled) return;
           if (url) setLogoBlobUrl(url);
           else setLogoFailed(true);
         });
-        return () => {
-          cancelled = true;
-        };
       },
     ),
   );
@@ -247,7 +312,7 @@ export default function AccountAvatar(props: AccountAvatarProps) {
               class="w-full h-full rounded-md object-cover"
               onError={() => {
                 const src = accountLogoSrc();
-                const key = `${getActiveWorkspaceId() ?? ""}:${src}`;
+                const key = logoCacheKey(getActiveWorkspaceId(), props.account.id, src);
                 logoObjectUrlCache.delete(key);
                 setLogoFailed(true);
               }}

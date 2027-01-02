@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
-import AccountAvatar, { resetAccountLogoCache } from "./AccountAvatar";
+import AccountAvatar, { clearAccountLogoCache, resetAccountLogoCache } from "./AccountAvatar";
 import { configureActiveWorkspace } from "../../utils/integration";
 
 describe("AccountAvatar (KS-672)", () => {
@@ -172,5 +172,141 @@ describe("AccountAvatar (KS-672)", () => {
         screen.getByTestId("account-avatar-5").querySelector("img")!.getAttribute("src")!,
       ),
     ).toContain(">NS<");
+  });
+
+  it("caches 404 responses for 60s across remounts and renders the fallback icon cleanly", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi.fn().mockImplementation(
+        async () => new Response(JSON.stringify({ error: "Object not found" }), { status: 404 }),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const account = {
+        id: 9,
+        name: "BDO",
+        type: "bank",
+        hasLogo: true,
+        icon: "landmark",
+      };
+
+      for (let i = 0; i < 5; i++) {
+        render(() => <AccountAvatar account={account} size={24} />);
+        await Promise.resolve();
+        await Promise.resolve();
+        const chip = screen.getByTestId("account-avatar-9");
+        expect(chip.querySelector("img")).toBeNull();
+        expect(chip.querySelector("svg")).toBeTruthy();
+        cleanup();
+      }
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      // Advancing past the 60s TTL expires the negative cache and triggers a fresh fetch.
+      vi.advanceTimersByTime(60_001);
+      render(() => <AccountAvatar account={account} size={24} />);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("caches 410 responses and clears immediately on clearAccountLogoCache(accountId)", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 410 }))
+      .mockResolvedValueOnce(
+        new Response(new Blob(["webp"], { type: "image/webp" }), { status: 200 }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:http://localhost/bdo-9");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+
+    const account = { id: 9, name: "BDO", type: "bank", hasLogo: true };
+
+    render(() => <AccountAvatar account={account} size={24} />);
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+    cleanup();
+
+    // Still negative-cached before invalidation.
+    render(() => <AccountAvatar account={account} size={24} />);
+    await Promise.resolve();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    // Invalidation clears the negative cache entry for account 9 immediately.
+    clearAccountLogoCache(9);
+    render(() => <AccountAvatar account={account} size={24} />);
+    await vi.waitFor(() => {
+      const img = screen.getByTestId("account-avatar-9").querySelector("img");
+      expect(img).toBeTruthy();
+      expect(img!.getAttribute("src")).toBe("blob:http://localhost/bdo-9");
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not negative-cache transient 502/503 responses", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 502 }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(
+        new Response(new Blob(["webp"], { type: "image/webp" }), { status: 200 }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:http://localhost/gcash-10");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+
+    const account = { id: 10, name: "GCash", type: "e_wallet", hasLogo: true };
+
+    render(() => <AccountAvatar account={account} size={24} />);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    // Flush the fetch promise + finally() microtasks so the in-flight slot clears.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    cleanup();
+
+    render(() => <AccountAvatar account={account} size={24} />);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    cleanup();
+
+    render(() => <AccountAvatar account={account} size={24} />);
+    await vi.waitFor(() => {
+      const img = screen.getByTestId("account-avatar-10").querySelector("img");
+      expect(img).toBeTruthy();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("scopes negative cache entries per active tenant so switching tenants does not leak", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(
+        new Response(new Blob(["webp"], { type: "image/webp" }), { status: 200 }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:http://localhost/ws4-9");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+
+    const account = { id: 9, name: "BDO", type: "bank", hasLogo: true };
+
+    configureActiveWorkspace(() => 3);
+    render(() => <AccountAvatar account={account} size={24} />);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    cleanup();
+
+    configureActiveWorkspace(() => 4);
+    render(() => <AccountAvatar account={account} size={24} />);
+    await vi.waitFor(() => {
+      const img = screen.getByTestId("account-avatar-9").querySelector("img");
+      expect(img).toBeTruthy();
+      expect(img!.getAttribute("src")).toBe("blob:http://localhost/ws4-9");
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
