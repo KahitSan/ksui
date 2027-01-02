@@ -65,6 +65,7 @@ function loadAccountLogoObjectUrl(
 
   const task = fetch(src, { credentials: "include", headers })
     .then(async (res) => {
+      if (logoInFlight.get(key) !== task) return null;
       if (!res.ok) {
         if (NEGATIVE_CACHE_STATUSES.has(res.status)) {
           logoNegativeCache.set(key, Date.now() + LOGO_NEGATIVE_CACHE_TTL_MS);
@@ -72,6 +73,7 @@ function loadAccountLogoObjectUrl(
         return null;
       }
       const blob = await res.blob();
+      if (logoInFlight.get(key) !== task) return null;
       if (typeof URL.createObjectURL !== "function") return null;
       const objectUrl = URL.createObjectURL(blob);
       logoNegativeCache.delete(key);
@@ -80,7 +82,7 @@ function loadAccountLogoObjectUrl(
     })
     .catch(() => null)
     .finally(() => {
-      logoInFlight.delete(key);
+      if (logoInFlight.get(key) === task) logoInFlight.delete(key);
     });
   logoInFlight.set(key, task);
   return task;
@@ -111,33 +113,38 @@ function isSafeBlobImageUrl(raw: string | null | undefined): string {
   }
 }
 
+function revokeObjectUrl(url: string): void {
+  if (typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(url);
+}
+
+function deleteMatchingEntries<V>(
+  map: Map<string, V>,
+  needle: string,
+  onDelete?: (value: V) => void,
+): void {
+  for (const [key, value] of map.entries()) {
+    if (!key.includes(needle)) continue;
+    onDelete?.(value);
+    map.delete(key);
+  }
+}
+
 /**
  * Invalidate cached account logo object URLs and negative-cache entries.
  * Pass `accountId` after an upload/delete to clear only that account; omit to clear all.
  */
 export function clearAccountLogoCache(accountId?: number | string): void {
   if (accountId == null) {
-    for (const url of logoObjectUrlCache.values()) {
-      if (typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(url);
-    }
+    for (const url of logoObjectUrlCache.values()) revokeObjectUrl(url);
     logoObjectUrlCache.clear();
     logoNegativeCache.clear();
     logoInFlight.clear();
     return;
   }
   const needle = `:${String(accountId)}:`;
-  for (const [key, url] of logoObjectUrlCache.entries()) {
-    if (key.includes(needle)) {
-      if (typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(url);
-      logoObjectUrlCache.delete(key);
-    }
-  }
-  for (const key of logoNegativeCache.keys()) {
-    if (key.includes(needle)) logoNegativeCache.delete(key);
-  }
-  for (const key of logoInFlight.keys()) {
-    if (key.includes(needle)) logoInFlight.delete(key);
-  }
+  deleteMatchingEntries(logoObjectUrlCache, needle, revokeObjectUrl);
+  deleteMatchingEntries(logoNegativeCache, needle);
+  deleteMatchingEntries(logoInFlight, needle);
 }
 
 /** Clear cached account logo object URLs and negative-cache entries (intended for tests). */

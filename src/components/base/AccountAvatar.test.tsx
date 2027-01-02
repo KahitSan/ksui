@@ -213,40 +213,63 @@ describe("AccountAvatar (KS-672)", () => {
     }
   });
 
-  it("caches 410 responses and clears immediately on clearAccountLogoCache(accountId)", async () => {
+  it("caches 410 responses and clears immediately on clearAccountLogoCache(accountId) without evicting siblings", async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(new Response(null, { status: 410 }))
       .mockResolvedValueOnce(
-        new Response(new Blob(["webp"], { type: "image/webp" }), { status: 200 }),
+        new Response(new Blob(["webp-10"], { type: "image/webp" }), { status: 200 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(new Blob(["webp-9"], { type: "image/webp" }), { status: 200 }),
       );
     vi.stubGlobal("fetch", fetchMock);
-    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:http://localhost/bdo-9");
-    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const createObjectURL = vi
+      .spyOn(URL, "createObjectURL")
+      .mockReturnValueOnce("blob:http://localhost/gcash-10")
+      .mockReturnValueOnce("blob:http://localhost/bdo-9");
+    const revokeObjectURL = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
 
-    const account = { id: 9, name: "BDO", type: "bank", hasLogo: true };
+    const account9 = { id: 9, name: "BDO", type: "bank", hasLogo: true };
+    const account10 = { id: 10, name: "GCash", type: "e_wallet", hasLogo: true };
 
-    render(() => <AccountAvatar account={account} size={24} />);
-    await vi.waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-    });
+    render(() => <AccountAvatar account={account9} size={24} />);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
     cleanup();
 
-    // Still negative-cached before invalidation.
-    render(() => <AccountAvatar account={account} size={24} />);
-    await Promise.resolve();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    cleanup();
-
-    // Invalidation clears the negative cache entry for account 9 immediately.
-    clearAccountLogoCache(9);
-    render(() => <AccountAvatar account={account} size={24} />);
+    // Populate sibling account 10 positive cache.
+    render(() => <AccountAvatar account={account10} size={24} />);
     await vi.waitFor(() => {
-      const img = screen.getByTestId("account-avatar-9").querySelector("img");
-      expect(img).toBeTruthy();
-      expect(img!.getAttribute("src")).toBe("blob:http://localhost/bdo-9");
+      expect(screen.getByTestId("account-avatar-10").querySelector("img")).toBeTruthy();
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    cleanup();
+
+    // Account 9 is still negative-cached before invalidation.
+    render(() => <AccountAvatar account={account9} size={24} />);
+    await Promise.resolve();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    cleanup();
+
+    // Invalidation clears account 9 only; account 10 stays cached and unrevoked.
+    clearAccountLogoCache(9);
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+
+    render(() => (
+      <>
+        <AccountAvatar account={account9} size={24} />
+        <AccountAvatar account={account10} size={24} />
+      </>
+    ));
+    await vi.waitFor(() => {
+      const img9 = screen.getByTestId("account-avatar-9").querySelector("img");
+      const img10 = screen.getByTestId("account-avatar-10").querySelector("img");
+      expect(img9?.getAttribute("src")).toBe("blob:http://localhost/bdo-9");
+      expect(img10?.getAttribute("src")).toBe("blob:http://localhost/gcash-10");
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(createObjectURL).toHaveBeenCalledTimes(2);
   });
 
   it("does not negative-cache transient 502/503 responses", async () => {
