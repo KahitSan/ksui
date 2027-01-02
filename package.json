@@ -1,6 +1,6 @@
 {
   "name": "@kahitsan/ksui",
-  "version": "0.78.5",
+  "version": "0.78.6",
   "description": "Standalone SolidJS UI components with original owned icon artwork. Ships source for the consumer compiler and has no runtime dependency beyond solid-js.",
   "type": "module",
   "main": "./src/index.ts",
