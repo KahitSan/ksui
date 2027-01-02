@@ -13,6 +13,7 @@ describe("Tooltip", () => {
     expect(tooltip.textContent).toBe("More information");
     const wrap = tooltip.closest("[data-tooltip-wrap]");
     expect(wrap?.getAttribute("aria-describedby")).toBe(tooltip.id);
+    expect(wrap?.getAttribute("data-tooltip-trigger")).toBe("true");
   });
 
   it("opens only on hover or :focus-visible, never on non-keyboard focus-within", async () => {

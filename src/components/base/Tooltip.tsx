@@ -65,6 +65,7 @@ export default function Tooltip(props: TooltipProps): JSX.Element {
     <span
       class={`ksui-tooltip-wrap relative inline-flex group/tt ${props.class ?? ""}`}
       data-tooltip-wrap
+      data-tooltip-trigger="true"
       aria-describedby={tooltipId()}
     >
       {props.children}
