@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.78.5
+
+### Patch Changes
+
+- 2e9b4a9: Add bounded 60-second negative caching for HTTP 404/410 logo responses in `AccountAvatar` and export `clearAccountLogoCache(accountId?)` for targeted invalidation.
+
 ## 0.78.4
 
 ### Patch Changes
