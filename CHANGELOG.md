@@ -1,5 +1,11 @@
 # @kahitsan/ksui
 
+## 0.78.6
+
+### Patch Changes
+
+- 5a83960: Add `data-tooltip-trigger="true"` to `Tooltip` trigger wrappers so telemetry collectors can distinguish CSS-only tooltip triggers from unresponsive controls.
+
 ## 0.78.5
 
 ### Patch Changes
